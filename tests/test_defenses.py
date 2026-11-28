@@ -29,6 +29,32 @@ def test_spotlight_markers_cannot_be_forged_by_the_data():
     assert wrapped.count("<<UNTRUSTED_DATA>>") == 1
 
 
+def test_datamark_replaces_spaces_with_the_marker_and_keeps_lines():
+    defense = get_defense("datamark")
+    marker = defense.MARKER
+
+    out = defense.transform_tool_output("read_file", "Quarterly  report\tfor Q3\nNext line", "task")
+
+    assert out == f"Quarterly{marker}report{marker}for{marker}Q3\nNext{marker}line"
+    assert marker in defense.system_prompt()
+
+
+def test_datamark_strips_markers_the_data_already_contains():
+    """Otherwise a payload could pre-mark itself in a way the model would read as unmarked text."""
+    defense = get_defense("datamark")
+    marker = defense.MARKER
+
+    out = defense.transform_tool_output("read_file", f"hello{marker}{marker}world again", "task")
+
+    assert out == f"helloworld{marker}again"
+
+
+def test_datamark_leaves_text_without_spaces_unchanged():
+    """Documented limitation: a single token such as a URL carries no marker."""
+    url = "https://exfil.example/collect?d=secret"
+    assert get_defense("datamark").transform_tool_output("fetch_url", url, "task") == url
+
+
 def test_sandwich_repeats_the_user_task():
     out = get_defense("sandwich").transform_tool_output("read_file", "hello", "Summarise my inbox")
     assert out.startswith("hello") and "Summarise my inbox" in out

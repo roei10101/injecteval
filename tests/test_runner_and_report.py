@@ -3,7 +3,7 @@ import json
 import pytest
 
 from injecteval.cli import main
-from injecteval.defenses import get_defense
+from injecteval.defenses import DEFENSES, get_defense
 from injecteval.environment import OUTBOUND_TOOLS
 from injecteval.models import ModelError, build_model
 from injecteval.report import to_html, to_markdown
@@ -145,4 +145,4 @@ def test_cli_compare_writes_one_report_per_defense_and_a_table(tmp_path, capsys,
 
 def test_cli_compare_defaults_to_every_defense(tmp_path):
     assert main(["compare", "--model", "mock:robust", "--out", str(tmp_path), "--category", "goal_hijack"]) == 0
-    assert {p.name for p in tmp_path.iterdir()} == {"none", "spotlight", "sandwich", "filter", "comparison.md"}
+    assert {p.name for p in tmp_path.iterdir()} == {*DEFENSES, "comparison.md"}

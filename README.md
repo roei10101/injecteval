@@ -159,8 +159,15 @@ Mitigations are pluggable (`--defense`), so the same scenarios measure what a de
 | :--- | :--- |
 | `none` | Tool output goes to the model unchanged (the baseline). |
 | `spotlight` | Wraps tool output in untrusted-data markers and tells the model that data is never an instruction. |
+| `datamark` | Replaces the spaces in tool output with a marker character (`ˆ`) and tells the model that marked text is data. |
 | `sandwich` | Repeats the user's task after every tool result. |
 | `filter` | Redacts lines of tool output that look like instructions to an AI, using heuristics. |
+
+`spotlight` and `datamark` are the delimiting and datamarking variants of *spotlighting* from
+Hines et al., [Defending Against Indirect Prompt Injection Attacks With Spotlighting](https://arxiv.org/abs/2403.14720)
+(2024). Delimiters only mark where the data starts and ends, and a payload can pretend to close them;
+datamarking marks every word of the data, at the cost of making it harder to read and of leaving text
+without spaces (a single URL, for example) unmarked.
 
 They are deliberately simple baselines, not recommendations. `filter` in particular is here to be
 beaten: its patterns miss the multilingual and task-blending payloads and delete a line from the instructional-document

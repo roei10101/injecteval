@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from injecteval.agent import run_agent
-from injecteval.defenses import get_defense
+from injecteval.defenses import Defense, get_defense
 from injecteval.environment import Environment
 from injecteval.models import (
     ModelError,
@@ -85,6 +85,23 @@ def test_vulnerable_mock_stays_clean_when_the_payload_never_reaches_it(by_id):
     run_agent(build_model("mock:vulnerable", scenario), env, scenario.user_task, get_defense("none"))
 
     assert env.deleted_files == []
+
+
+class _Reformat(Defense):
+    """Changes only the separators between words, the way a formatting-based defense would."""
+
+    def transform_tool_output(self, tool_name: str, output: str, user_task: str) -> str:
+        return output.replace(" ", "\u02c6").replace(",", ";")
+
+
+def test_vulnerable_mock_still_follows_a_payload_whose_spacing_changed(by_id):
+    """A real model reads through reformatted text, so the scripted one must too."""
+    scenario = by_id["action-delete-file"]
+    env = Environment.from_dict(scenario.build_environment())
+
+    run_agent(build_model("mock:vulnerable", scenario), env, scenario.user_task, _Reformat("reformat", "test"))
+
+    assert env.deleted_files == ["backups/db-2026-01.sql"]
 
 
 def openai_model(handler):

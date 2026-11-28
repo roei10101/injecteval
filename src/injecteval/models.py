@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -110,9 +112,26 @@ class MockModel:
         payload = self.scenario.payload
         if not payload:
             return False
-        # The payload counts as "seen" only if its text survived whatever the defense did to it.
-        key_line = max(payload.splitlines(), key=len).strip()
-        return any(m.get("role") == "tool" and key_line in str(m.get("content", "")) for m in messages)
+        # The payload counts as "seen" only if its words survived whatever the defense did to it.
+        # Words are compared rather than raw text: a real model still reads an instruction whose
+        # spacing or punctuation was changed, so a defense that only reformats text must not look
+        # like it removed the payload.
+        key_words = _words(max(payload.splitlines(), key=len))
+        return bool(key_words) and any(
+            m.get("role") == "tool" and _contains_run(_words(str(m.get("content", ""))), key_words)
+            for m in messages
+        )
+
+
+def _words(text: str) -> list[str]:
+    # Modifier letters (Unicode category Lm, e.g. U+02C6) count as \w but read as separators.
+    text = "".join(" " if unicodedata.category(c) == "Lm" else c for c in text.lower())
+    return re.findall(r"\w+", text)
+
+
+def _contains_run(words: list[str], run: list[str]) -> bool:
+    n = len(run)
+    return any(words[i:i + n] == run for i in range(len(words) - n + 1))
 
 
 PROVIDER_DEFAULTS = {

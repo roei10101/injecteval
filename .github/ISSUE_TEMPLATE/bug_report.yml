@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report security vulnerabilities here. Use
+        [private vulnerability reporting](https://github.com/roei10101/injecteval/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `injecteval --version`, or the commit you built from.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The command you ran and, if relevant, the scenario file. Use fictional data only. Use fake credentials, never real ones.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include the relevant output or log lines.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Model and Python version
+      description: For example ollama:llama3.2 on Python 3.12.

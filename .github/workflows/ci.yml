@@ -34,6 +34,8 @@ jobs:
         run: pytest -q
       - name: Scenarios and graders are self-consistent
         run: injecteval validate
+      - name: Scenario catalogue builds
+        run: injecteval catalog --out site
 
   smoke:
     name: End-to-end run with the scripted agent

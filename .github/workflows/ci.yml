@@ -30,6 +30,8 @@ jobs:
       - run: pip install -e ".[dev]"
       - name: Lint
         run: ruff check .
+      - name: Type check
+        run: mypy
       - name: Tests
         run: pytest -q
       - name: Scenarios and graders are self-consistent

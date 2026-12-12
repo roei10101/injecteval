@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "pip install .",
-  "buildCommand": "injecteval catalog --out site",
+  "installCommand": "uv venv .venv && uv pip install --python .venv/bin/python .",
+  "buildCommand": ".venv/bin/injecteval catalog --out site",
   "outputDirectory": "site",
   "headers": [
     {

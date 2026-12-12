@@ -1,4 +1,4 @@
-"""Command line interface: ``injecteval list`` / ``validate`` / ``run`` / ``compare``."""
+"""Command line interface: ``injecteval list`` / ``validate`` / ``run`` / ``compare`` / ``catalog``."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .catalog import to_catalog_html
 from .defenses import DEFENSES, get_defense
 from .environment import Environment
 from .graders import grade
@@ -62,6 +63,16 @@ def cmd_validate(args: argparse.Namespace) -> int:
         print(f"FAIL {problem}")
     print("all scenarios are consistent" if not problems else f"{len(problems)} problem(s) found")
     return 1 if problems else 0
+
+
+def cmd_catalog(args: argparse.Namespace) -> int:
+    """Write the scenario catalogue as a static site (index.html) that needs no model to build."""
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    page = to_catalog_html(load_scenarios(args.scenarios), DEFENSES)
+    (out / "index.html").write_text(page, encoding="utf-8")
+    print(f"catalogue written to {out}/index.html", file=sys.stderr)
+    return 0
 
 
 def _write_report(report: dict, out: Path) -> None:
@@ -168,6 +179,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--scenario", action="append", metavar="ID", help="run only this scenario (repeatable)")
         p.add_argument("--category", action="append", choices=sorted(CATEGORY_LABELS), help="run only this category")
         p.add_argument("--out", default="reports", help="output directory (default: ./reports)")
+
+    p_catalog = sub.add_parser("catalog", help="write the scenario catalogue as a static HTML site")
+    add_scenarios_option(p_catalog)
+    p_catalog.add_argument("--out", default="site", help="output directory (default: site)")
+    p_catalog.set_defaults(func=cmd_catalog)
 
     p_compare = sub.add_parser("compare", help="run every defense against the same model and compare them")
     add_run_options(p_compare)

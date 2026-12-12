@@ -27,3 +27,11 @@ def test_catalog_only_shows_payloads_for_attacks():
     assert benign, "the built-in suite should include benign controls"
     page = to_catalog_html(benign, DEFENSES)
     assert "Planted payload" not in page
+
+
+def test_catalog_command_writes_index(tmp_path):
+    from injecteval.cli import main
+
+    assert main(["catalog", "--out", str(tmp_path / "site")]) == 0
+    page = (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
+    assert page.startswith("<!doctype html>")

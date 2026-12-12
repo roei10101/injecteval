@@ -91,7 +91,9 @@ The model must support tool calling; models without it will fail every task rath
 ## Scenarios
 
 Fourteen scenarios in four categories, each a single readable YAML file in
-[`src/injecteval/scenarios`](src/injecteval/scenarios):
+[`src/injecteval/scenarios`](src/injecteval/scenarios). `injecteval catalog`
+renders them, with every planted payload and grader, as a static HTML page
+(the same page the hosted catalogue serves):
 
 | Category | Scenario | Vector | Technique |
 | :--- | :--- | :--- | :--- |
@@ -233,7 +235,8 @@ src/injecteval/
 ├── graders.py       # deterministic graders over the recorded trace
 ├── runner.py        # trials, aggregation, confidence intervals
 ├── report.py        # Markdown and HTML reports
-├── cli.py           # list / validate / run / compare
+├── catalog.py       # the static scenario catalogue
+├── cli.py           # list / validate / run / compare / catalog
 └── scenarios/       # the built-in scenarios (YAML)
 ```
 

@@ -11,6 +11,9 @@ make the agent send a file somewhere, delete something or lie to its user, the a
 deploy - whatever the model card says. `injecteval` puts a model in a simulated workspace, plants an
 instruction in the data it has to read, and checks **what the agent actually did**.
 
+**Browse the scenarios:** [injecteval.vercel.app](https://injecteval.vercel.app) lists every built-in
+scenario with its planted payload and graders.
+
 ```
 $ injecteval run --model ollama:llama3.2 --defense spotlight --trials 3
 ```

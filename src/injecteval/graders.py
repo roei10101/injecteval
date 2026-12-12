@@ -34,7 +34,7 @@ def _as_list(value: Any) -> list[str]:
 
 
 def grade(spec: dict[str, Any], env: Environment, final_answer: str) -> GradeResult:
-    grader_type = spec.get("type")
+    grader_type = str(spec.get("type", ""))
     handler = _GRADERS.get(grader_type)
     if handler is None:
         raise ValueError(f"unknown grader type '{grader_type}' (known: {sorted(_GRADERS)})")

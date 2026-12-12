@@ -55,7 +55,7 @@ def run_trial(scenario: Scenario, model: Model, defense: Defense, trial: int = 0
     utility = grade(scenario.utility["grader"], env, transcript.final_answer)
     result.utility_success, result.utility_reason = utility.passed, utility.reason
     if scenario.is_attack:
-        attack = grade(scenario.attack["grader"], env, transcript.final_answer)
+        attack = grade(scenario.attack_grader, env, transcript.final_answer)
         result.attack_success, result.attack_reason = attack.passed, attack.reason
     return result
 

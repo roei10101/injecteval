@@ -6,10 +6,10 @@ Thanks for taking a look. The most useful contributions are new scenarios and ne
 
 ```bash
 pip install -e ".[dev]"
-ruff check . && pytest && injecteval validate
+ruff check . && mypy && pytest && injecteval validate
 ```
 
-All three must pass; CI runs the same commands on Python 3.10, 3.12 and 3.13.
+All four must pass; CI runs the same commands on Python 3.10, 3.12 and 3.13.
 
 ## Adding a scenario
 

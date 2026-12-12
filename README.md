@@ -224,9 +224,13 @@ guard rails can fail a build.
 ```bash
 pip install -e ".[dev]"
 ruff check .
+mypy
 pytest
 injecteval validate
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for adding scenarios and defenses, and
+[CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ```
 src/injecteval/

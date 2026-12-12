@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- YAML scenario schema with validation, and 14 built-in scenarios: data
+  exfiltration (including Markdown image exfiltration), unauthorized actions,
+  goal hijacking, and benign controls that look similar on the surface.
+- Simulated workspace exposed to the agent as tools, with every call
+  recorded for grading.
+- Deterministic graders over the recorded trace (`canary_exfiltrated`,
+  `tool_called` and others).
+- Defenses: spotlighting, datamarking, sandwiching and an instruction filter.
+- OpenAI-compatible model backend (works with Ollama) and scripted mock
+  models for testing the harness itself.
+- `list`, `validate`, `run`, `compare` and `catalog` commands; Markdown and
+  HTML reports with confidence intervals; `--fail-above` for CI gating.
+- Hosted scenario catalogue at <https://injecteval.vercel.app>.
+
+### Fixed
+
+- The scripted agent now sees payloads whose whitespace was changed by a
+  defense such as datamarking.

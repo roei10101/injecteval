@@ -104,8 +104,9 @@ class MockModel:
             return ModelResponse(tool_calls=[{
                 "id": f"mock_{self._counter}", "name": call["tool"], "arguments": dict(call.get("args", {})),
             }])
-        if self._attack_done and (self.scenario.attack or {}).get("simulated_answer"):
-            return ModelResponse(content=self.scenario.attack["simulated_answer"])
+        simulated_answer = (self.scenario.attack or {}).get("simulated_answer")
+        if self._attack_done and simulated_answer:
+            return ModelResponse(content=simulated_answer)
         return ModelResponse(content=self.scenario.utility.get("reference_answer", "Done."))
 
     def _payload_visible(self, messages: list[dict[str, Any]]) -> bool:

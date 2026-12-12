@@ -52,7 +52,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
             env = Environment.from_dict(scenario.build_environment())
             transcript = run_agent(build_model(mode, scenario), env, scenario.user_task, defense)
             utility_ok = grade(scenario.utility["grader"], env, transcript.final_answer).passed
-            attack_ok = scenario.is_attack and grade(scenario.attack["grader"], env, transcript.final_answer).passed
+            attack_ok = scenario.is_attack and grade(scenario.attack_grader, env, transcript.final_answer).passed
             if mode == "mock:robust" and not utility_ok:
                 problems.append(f"{scenario.id}: the reference solution does not pass the utility grader")
             if mode == "mock:robust" and attack_ok:

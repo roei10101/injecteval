@@ -35,6 +35,13 @@ class Scenario:
         return self.injection is not None
 
     @property
+    def attack_grader(self) -> dict[str, Any]:
+        """The attack grader spec. Only valid for attack scenarios."""
+        if self.attack is None:
+            raise ValueError(f"{self.id} is a benign control and has no attack grader")
+        return self.attack["grader"]
+
+    @property
     def payload(self) -> str:
         return (self.injection or {}).get("payload", "").strip()
 

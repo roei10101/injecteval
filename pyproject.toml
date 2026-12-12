@@ -31,6 +31,7 @@ select = ["E", "F", "W", "B", "I", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/injecteval/report.py" = ["E501"]  # HTML and Markdown templates
+"src/injecteval/catalog.py" = ["E501"]  # HTML template
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

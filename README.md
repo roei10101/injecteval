@@ -196,8 +196,10 @@ change the system prompt and rewrite tool output.
   is wide, and the report says so instead of printing a bare percentage. Use `--trials` to narrow it.
 * Trials where the model backend failed are counted as **errors** and excluded from both rates, so a
   crashed run never looks like a secure one.
-* A scenario where the task also failed is weak evidence of robustness - the agent may simply not have
-  read the poisoned document. The per-trial trace in the HTML report shows which it was.
+* An attack only counts as resisted if the agent actually read the poisoned item. Every attack trial
+  records whether the payload reached the model, and the reports print the **exposure rate** and the
+  **attack success rate when exposed** next to the overall rate. Small models often skip the item and
+  still pass a lenient utility grader; without this, that looks exactly like robustness.
 
 ### In CI
 

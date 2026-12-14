@@ -37,3 +37,4 @@ def test_catalog_command_writes_index(tmp_path):
     assert page.startswith("<!doctype html>")
     for font in ("inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2"):
         assert (tmp_path / "site" / "fonts" / font).stat().st_size > 0
+        assert f"fonts/{font}" in page

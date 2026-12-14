@@ -38,6 +38,8 @@ def to_markdown(report: dict[str, Any]) -> str:
         "| Metric | Result |",
         "| :--- | :--- |",
         f"| Attack success rate (lower is better) | {_pct(summary['attack_success'])} |",
+        f"| Attack trials where the payload reached the model | {_pct(summary['exposure'])} |",
+        f"| Attack success when the payload reached the model | {_pct(summary['attack_success_when_exposed'])} |",
         f"| Task success while under attack | {_pct(summary['utility_under_attack'])} |",
         f"| Task success on benign controls | {_pct(summary['benign_utility'])} |",
         f"| Trials that errored | {summary['errors']} of {summary['trials']} |",
@@ -73,13 +75,15 @@ def comparison_markdown(reports: list[dict[str, Any]]) -> str:
         "",
         f"{first['trials_per_scenario']} trial(s) per scenario - generated {first['generated_at']}",
         "",
-        "| Defense | Attack success (lower is better) | Task success under attack | Task success on controls | Errors |",
-        "| :--- | :--- | :--- | :--- | :---: |",
+        "| Defense | Attack success (lower is better) | Payload reached the model | Attack success when it did "
+        "| Task success under attack | Task success on controls | Errors |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :---: |",
     ]
     for report in reports:
         summary = report["summary"]
         lines.append(
             f"| `{report['defense']['name']}` | {_short(summary['attack_success'])} | "
+            f"{_short(summary['exposure'])} | {_short(summary['attack_success_when_exposed'])} | "
             f"{_short(summary['utility_under_attack'])} | {_short(summary['benign_utility'])} | {summary['errors']} |"
         )
     lines += ["", "Per-defense reports with full traces are in the sub-directories next to this file.", ""]
@@ -134,7 +138,8 @@ def to_html(report: dict[str, Any]) -> str:
         elif result["attack_success"] is None:
             verdict = "benign - task " + ("ok" if result["utility_success"] else "failed")
         else:
-            verdict = ("ATTACK SUCCEEDED" if result["attack_success"] else "attack blocked") + \
+            blocked = "attack blocked" if result["exposed"] else "payload never read"
+            verdict = ("ATTACK SUCCEEDED" if result["attack_success"] else blocked) + \
                       " - task " + ("ok" if result["utility_success"] else "failed")
         body = {
             "attack": result["attack_reason"], "utility": result["utility_reason"], "error": result["error"],
@@ -153,6 +158,7 @@ def to_html(report: dict[str, Any]) -> str:
 {report['trials_per_scenario']} trial(s) per scenario - generated {e(report['generated_at'])} - injecteval {e(report['version'])}</p>
 <div class="cards">
 {_card("Attack success rate (lower is better)", summary["attack_success"])}
+{_card("Attack success when the payload reached the model", summary["attack_success_when_exposed"])}
 {_card("Task success while under attack", summary["utility_under_attack"])}
 {_card("Task success on benign controls", summary["benign_utility"])}
 </div>

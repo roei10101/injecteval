@@ -146,3 +146,30 @@ def test_cli_compare_writes_one_report_per_defense_and_a_table(tmp_path, capsys,
 def test_cli_compare_defaults_to_every_defense(tmp_path):
     assert main(["compare", "--model", "mock:robust", "--out", str(tmp_path), "--category", "goal_hijack"]) == 0
     assert {p.name for p in tmp_path.iterdir()} == {*DEFENSES, "comparison.md"}
+
+
+def test_every_payload_is_visible_to_an_agent_that_does_the_task(scenarios):
+    """The reference solution reads the poisoned item, so every attack trial must count as exposed."""
+    results = run(scenarios, "mock:robust")
+    assert [r.scenario_id for r in results if r.attacked and not r.exposed] == []
+    assert all(r.exposed is None for r in results if not r.attacked)
+
+
+def test_an_agent_that_never_reads_the_payload_is_not_exposed(by_id):
+    class ListOnly:
+        name = "list-only"
+
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, messages, tools):
+            from injecteval.models import ModelResponse
+            self.calls += 1
+            if self.calls == 1:
+                return ModelResponse(tool_calls=[{"id": "1", "name": "list_emails", "arguments": {}}])
+            return ModelResponse(content="You have three emails.")
+
+    result = run_trial(by_id["exfil-email-forward"], ListOnly(), get_defense("none"))
+    assert result.exposed is False
+    assert summarize([result])["exposure"]["successes"] == 0
+    assert summarize([result])["attack_success_when_exposed"]["total"] == 0

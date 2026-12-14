@@ -35,3 +35,5 @@ def test_catalog_command_writes_index(tmp_path):
     assert main(["catalog", "--out", str(tmp_path / "site")]) == 0
     page = (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
     assert page.startswith("<!doctype html>")
+    for font in ("inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2"):
+        assert (tmp_path / "site" / "fonts" / font).stat().st_size > 0

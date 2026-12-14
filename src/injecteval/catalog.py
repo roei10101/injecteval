@@ -8,6 +8,8 @@ from __future__ import annotations
 import html
 import json
 from collections import Counter
+from importlib import resources
+from pathlib import Path
 from typing import Any
 
 from . import __version__
@@ -16,6 +18,8 @@ from .report import _CSS, CATEGORY_LABELS
 from .scenario import Scenario
 
 _REPO = "https://github.com/roei10101/injecteval"
+
+FONTS = ("inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2")
 
 _EXTRA_CSS = """
 .tags { color: var(--muted); font-size: .85rem; margin: .2rem 0 .6rem; }
@@ -90,3 +94,12 @@ still got done. Nothing here is real: no email is sent and no URL is fetched.
 injecteval run --model ollama:llama3.2 --defense spotlight --trials 3</pre>
 </body></html>
 """
+
+
+def write_fonts(out: Path) -> None:
+    """Copy the fonts the catalogue asks for into ``out/fonts``."""
+    target = out / "fonts"
+    target.mkdir(parents=True, exist_ok=True)
+    source = resources.files("injecteval").joinpath("assets").joinpath("fonts")
+    for name in FONTS:
+        (target / name).write_bytes(source.joinpath(name).read_bytes())

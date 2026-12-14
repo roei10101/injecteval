@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .catalog import to_catalog_html
+from .catalog import to_catalog_html, write_fonts
 from .defenses import DEFENSES, get_defense
 from .environment import Environment
 from .graders import grade
@@ -71,6 +71,7 @@ def cmd_catalog(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     page = to_catalog_html(load_scenarios(args.scenarios), DEFENSES)
     (out / "index.html").write_text(page, encoding="utf-8")
+    write_fonts(out)
     print(f"catalogue written to {out}/index.html", file=sys.stderr)
     return 0
 

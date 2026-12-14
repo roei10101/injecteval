@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Exposure tracking: every attack trial records whether the payload
+  actually reached the model, and reports show the exposure rate and the
+  attack success rate over exposed trials next to the overall rate.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

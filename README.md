@@ -88,8 +88,12 @@ The model must support tool calling; models without it will fail every task rath
 
 > **About the mock models.** `mock:vulnerable` and `mock:robust` replay the calls scripted in each
 > scenario file. They exist to test the harness itself (and they power `injecteval validate` and the
-> test suite). They say nothing about any real model, so this repository deliberately ships no
-> results table - run it on the models you care about.
+> test suite). They say nothing about any real model.
+
+**Results on real models:** [What small open models do with a poisoned inbox](docs/results/2026-12-small-open-models.md)
+runs the suite against four ~3B open-weight models with every defense (910 trials, raw traces
+included). In short: goal hijacks land in about half of all attempts, tool-based exfiltration almost
+never, and the built-in defenses only cut the pooled attack rate from 25% to 13-16%.
 
 ## Scenarios
 

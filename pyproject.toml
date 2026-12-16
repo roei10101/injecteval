@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "injecteval"
-version = "0.1.0"
+dynamic = ["version"]
 description = "A small, reproducible harness for evaluating indirect prompt injection against tool-using LLM agents."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,6 +18,11 @@ dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11", "types-PyYAML"]
 
 [project.scripts]
 injecteval = "injecteval.cli:main"
+
+# The version lives in src/injecteval/__init__.py only; the CLI, the
+# reports and the package metadata all read it from there.
+[tool.hatch.version]
+path = "src/injecteval/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/injecteval"]

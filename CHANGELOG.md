@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The scenario catalogue moved to <https://injecteval.roeiduenyas.dev>.
+- The package version is defined once, in `injecteval/__init__.py`.
+
+### Fixed
+
+- `run` and `compare` refuse `--trials` or `--max-steps` below 1, and
+  `run` refuses a `--fail-above` rate outside 0-1, instead of running
+  with values that produce empty or meaningless reports.
 
 ## [0.1.0] - 2026-12-13
 

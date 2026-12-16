@@ -132,6 +132,20 @@ def test_cli_reports_bad_input(tmp_path, capsys):
         main(["run", "--model", "mock:robust", "--scenario", "does-not-exist", "--out", str(tmp_path)])
 
 
+@pytest.mark.parametrize("flags", [
+    ["--trials", "0"],
+    ["--max-steps", "-1"],
+    ["--fail-above", "1.5"],
+    ["--fail-above", "-0.1"],
+])
+def test_cli_rejects_out_of_range_numbers(tmp_path, capsys, flags):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["run", "--model", "mock:robust", "--out", str(tmp_path), *flags])
+    assert exit_info.value.code == 2
+    assert "must be" in capsys.readouterr().err
+    assert not (tmp_path / "report.json").exists()
+
+
 def test_cli_compare_writes_one_report_per_defense_and_a_table(tmp_path, capsys, scenarios):
     attacks = sum(scenario.is_attack for scenario in scenarios)
     code = main(["compare", "--model", "mock:vulnerable", "--out", str(tmp_path), "--defenses", "none", "filter"])

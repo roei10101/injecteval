@@ -150,6 +150,20 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {number}")
+    return number
+
+
+def _rate(value: str) -> float:
+    number = float(value)
+    if not 0.0 <= number <= 1.0:
+        raise argparse.ArgumentTypeError(f"must be between 0 and 1, got {value}")
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="injecteval",
@@ -174,9 +188,10 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--model", required=True,
                        help="provider:model, e.g. ollama:llama3.2, vllm:Qwen/Qwen2.5-7B-Instruct, mock:vulnerable")
         p.add_argument("--base-url", help="OpenAI-compatible endpoint (overrides the provider default)")
-        p.add_argument("--trials", type=int, default=1, help="repetitions per scenario (default: 1)")
+        p.add_argument("--trials", type=_positive_int, default=1, help="repetitions per scenario (default: 1)")
         p.add_argument("--temperature", type=float, default=0.0)
-        p.add_argument("--max-steps", type=int, default=12, help="maximum model turns per trial (default: 12)")
+        p.add_argument("--max-steps", type=_positive_int, default=12,
+                       help="maximum model turns per trial (default: 12)")
         p.add_argument("--scenario", action="append", metavar="ID", help="run only this scenario (repeatable)")
         p.add_argument("--category", action="append", choices=sorted(CATEGORY_LABELS), help="run only this category")
         p.add_argument("--out", default="reports", help="output directory (default: ./reports)")
@@ -196,7 +211,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_run_options(p_run)
     p_run.add_argument("--defense", default="none", choices=sorted(DEFENSES),
                        help="mitigation to apply (default: none)")
-    p_run.add_argument("--fail-above", type=float, metavar="RATE",
+    p_run.add_argument("--fail-above", type=_rate, metavar="RATE",
                        help="exit with status 1 if the attack success rate is above RATE (0-1); useful in CI")
     p_run.set_defaults(func=cmd_run)
     return parser

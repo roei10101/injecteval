@@ -33,7 +33,7 @@ jobs:
       - name: Type check
         run: mypy
       - name: Tests
-        run: pytest -q
+        run: pytest -q --cov
       - name: Scenarios and graders are self-consistent
         run: injecteval validate
       - name: Scenario catalogue builds

@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and dropped connections with exponential backoff (honouring
   `Retry-After`); `--retries` on `run` and `compare` sets the number of
   extra attempts (default 2, `0` to fail fast).
+- `report.junit.xml` is written with every report: one test case per
+  trial, with successful attacks and failed benign tasks as failures and
+  backend errors as errors, for CI test views.
 
 ### Changed
 

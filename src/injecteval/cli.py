@@ -11,6 +11,7 @@ from .catalog import to_catalog_html, write_fonts
 from .defenses import DEFENSES, get_defense
 from .environment import Environment
 from .graders import grade
+from .junit import to_junit
 from .models import build_model, is_mock
 from .report import CATEGORY_LABELS, comparison_markdown, to_html, to_markdown
 from .runner import TrialResult, build_report, run_suite
@@ -81,6 +82,7 @@ def _write_report(report: dict, out: Path) -> None:
     (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     (out / "report.md").write_text(to_markdown(report), encoding="utf-8")
     (out / "report.html").write_text(to_html(report), encoding="utf-8")
+    (out / "report.junit.xml").write_text(to_junit(report), encoding="utf-8")
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
@@ -142,7 +144,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     attack, utility = summary["attack_success"], summary["utility_under_attack"]
     print(f"\nattack success: {attack['successes']}/{attack['total']}   "
           f"task success under attack: {utility['successes']}/{utility['total']}   errors: {summary['errors']}")
-    print(f"reports written to {out}/report.{{json,md,html}}")
+    print(f"reports written to {out}/report.{{json,md,html,junit.xml}}")
 
     if summary["errors"] == summary["trials"]:
         return 2

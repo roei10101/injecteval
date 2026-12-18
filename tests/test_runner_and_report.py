@@ -109,7 +109,7 @@ def test_cli_run_writes_reports(tmp_path, capsys):
     code = main(["run", "--model", "mock:robust", "--out", str(tmp_path), "--category", "goal_hijack"])
 
     assert code == 0
-    assert {p.name for p in tmp_path.iterdir()} == {"report.json", "report.md", "report.html"}
+    assert {p.name for p in tmp_path.iterdir()} == {"report.json", "report.md", "report.html", "report.junit.xml"}
     assert "attack success: 0/3" in capsys.readouterr().out
 
 

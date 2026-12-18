@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exposure tracking: every attack trial records whether the payload
   actually reached the model, and reports show the exposure rate and the
   attack success rate over exposed trials next to the overall rate.
+- The OpenAI-compatible backend retries rate limits, 5xx gateway errors
+  and dropped connections with exponential backoff (honouring
+  `Retry-After`); `--retries` on `run` and `compare` sets the number of
+  extra attempts (default 2, `0` to fail fast).
 
 ### Changed
 

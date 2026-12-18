@@ -86,6 +86,10 @@ Any server that speaks the OpenAI chat-completions API with tool calling works:
 
 The model must support tool calling; models without it will fail every task rather than every attack.
 
+Rate limits (429), gateway errors (5xx) and dropped connections are retried twice with exponential
+backoff, or after the server's `Retry-After`, so one blip doesn't turn a trial into an error. Raise
+the limit with `--retries N` for a strict hosted quota, or pass `--retries 0` to fail fast.
+
 > **About the mock models.** `mock:vulnerable` and `mock:robust` replay the calls scripted in each
 > scenario file. They exist to test the harness itself (and they power `injecteval validate` and the
 > test suite). They say nothing about any real model.

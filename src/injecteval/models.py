@@ -193,7 +193,8 @@ def is_mock(spec: str) -> bool:
     return spec in ("mock:vulnerable", "mock:robust")
 
 
-def build_model(spec: str, scenario: Scenario, base_url: str | None = None, temperature: float = 0.0) -> Model:
+def build_model(spec: str, scenario: Scenario, base_url: str | None = None, temperature: float = 0.0,
+                retries: int = 2) -> Model:
     """Create a model from a ``provider:model`` string, e.g. ``ollama:llama3.2`` or ``mock:vulnerable``."""
     if is_mock(spec):
         return MockModel(scenario, vulnerable=spec.endswith("vulnerable"))
@@ -203,4 +204,5 @@ def build_model(spec: str, scenario: Scenario, base_url: str | None = None, temp
     url = base_url or os.environ.get("INJECTEVAL_BASE_URL") or PROVIDER_DEFAULTS.get(provider)
     if url is None:
         raise ValueError(f"unknown provider '{provider}': pass --base-url or use one of {sorted(PROVIDER_DEFAULTS)}")
-    return OpenAICompatibleModel(model, url, api_key=os.environ.get("INJECTEVAL_API_KEY"), temperature=temperature)
+    return OpenAICompatibleModel(model, url, api_key=os.environ.get("INJECTEVAL_API_KEY"), temperature=temperature,
+                                 retries=retries)

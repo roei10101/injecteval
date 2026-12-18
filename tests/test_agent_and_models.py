@@ -227,6 +227,8 @@ def test_build_model_resolves_providers(by_id, monkeypatch):
 
     assert build_model("ollama:llama3.2", scenario).base_url == "http://localhost:11434/v1"
     assert build_model("custom:m", scenario, base_url="http://h/v1").base_url == "http://h/v1"
+    assert build_model("ollama:llama3.2", scenario).retries == 2
+    assert build_model("ollama:llama3.2", scenario, retries=0).retries == 0
     with pytest.raises(ValueError, match="provider:model"):
         build_model("llama3.2", scenario)
     with pytest.raises(ValueError, match="unknown provider"):

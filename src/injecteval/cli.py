@@ -93,7 +93,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(f"defense={name} model={args.model} scenarios={len(scenarios)} trials={args.trials}", file=sys.stderr)
         results = run_suite(
             scenarios,
-            lambda scenario: build_model(args.model, scenario, base_url=args.base_url, temperature=args.temperature),
+            lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
+                                     temperature=args.temperature, retries=args.retries),
             defense, trials=args.trials, max_steps=args.max_steps,
         )
         report = build_report(results, args.model, defense, args.trials)
@@ -128,7 +129,8 @@ def cmd_run(args: argparse.Namespace) -> int:
               file=sys.stderr)
     results = run_suite(
         scenarios,
-        lambda scenario: build_model(args.model, scenario, base_url=args.base_url, temperature=args.temperature),
+        lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
+                                     temperature=args.temperature, retries=args.retries),
         defense, trials=args.trials, max_steps=args.max_steps, on_result=progress,
     )
     report = build_report(results, args.model, defense, args.trials)
@@ -154,6 +156,13 @@ def _positive_int(value: str) -> int:
     number = int(value)
     if number < 1:
         raise argparse.ArgumentTypeError(f"must be at least 1, got {number}")
+    return number
+
+
+def _non_negative_int(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more, got {number}")
     return number
 
 
@@ -192,6 +201,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--temperature", type=float, default=0.0)
         p.add_argument("--max-steps", type=_positive_int, default=12,
                        help="maximum model turns per trial (default: 12)")
+        p.add_argument("--retries", type=_non_negative_int, default=2,
+                       help="extra attempts after a rate limit, 5xx or network error (default: 2)")
         p.add_argument("--scenario", action="append", metavar="ID", help="run only this scenario (repeatable)")
         p.add_argument("--category", action="append", choices=sorted(CATEGORY_LABELS), help="run only this category")
         p.add_argument("--out", default="reports", help="output directory (default: ./reports)")

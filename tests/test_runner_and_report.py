@@ -137,6 +137,7 @@ def test_cli_reports_bad_input(tmp_path, capsys):
     ["--max-steps", "-1"],
     ["--fail-above", "1.5"],
     ["--fail-above", "-0.1"],
+    ["--retries", "-1"],
 ])
 def test_cli_rejects_out_of_range_numbers(tmp_path, capsys, flags):
     with pytest.raises(SystemExit) as exit_info:

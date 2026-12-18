@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -35,20 +37,39 @@ class ModelError(RuntimeError):
     """The model backend could not produce a response."""
 
 
+# Status codes that mean "try again later" rather than "this request is wrong".
+RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+MAX_RETRY_DELAY = 60.0
+
+
 class OpenAICompatibleModel:
+    """Chat-completions client that retries rate limits and transient server or network failures.
+
+    Hosted endpoints rate limit and local servers drop the odd request under load; without retries
+    one such blip turns a whole trial into an error and skews the report. ``retries`` is the number
+    of extra attempts after the first; the wait doubles from ``backoff`` seconds, or follows the
+    server's ``Retry-After`` header when it sends one (capped at a minute).
+    """
+
     def __init__(self, model: str, base_url: str, api_key: str | None = None, temperature: float = 0.0,
-                 timeout: float = 120.0, client: httpx.Client | None = None):
+                 timeout: float = 120.0, client: httpx.Client | None = None, retries: int = 2,
+                 backoff: float = 1.0, sleep: Callable[[float], None] = time.sleep):
+        if retries < 0:
+            raise ValueError(f"retries must not be negative, got {retries}")
         self.name = model
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.temperature = temperature
+        self.retries = retries
+        self.backoff = backoff
+        self._sleep = sleep
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = client or httpx.Client(timeout=timeout, headers=headers)
 
     def complete(self, messages: list[dict[str, Any]], tools: list[dict]) -> ModelResponse:
         payload = {"model": self.model, "messages": messages, "tools": tools, "temperature": self.temperature}
+        response = self._post(payload)
         try:
-            response = self._client.post(f"{self.base_url}/chat/completions", json=payload)
             response.raise_for_status()
             message = response.json()["choices"][0]["message"]
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as error:
@@ -63,6 +84,31 @@ class OpenAICompatibleModel:
                 "arguments": _parse_arguments(function.get("arguments")),
             })
         return ModelResponse(content=message.get("content") or "", tool_calls=tool_calls)
+
+
+    def _post(self, payload: dict[str, Any]) -> httpx.Response:
+        """POST the request, retrying transient failures; the last response is returned as is."""
+        for attempt in range(self.retries + 1):
+            last = attempt == self.retries
+            try:
+                response = self._client.post(f"{self.base_url}/chat/completions", json=payload)
+            except httpx.TransportError as error:
+                if last:
+                    raise ModelError(f"request to {self.base_url} failed: {error}") from error
+                self._sleep(self._delay(attempt, None))
+                continue
+            if last or response.status_code not in RETRYABLE_STATUS:
+                return response
+            self._sleep(self._delay(attempt, response.headers.get("Retry-After")))
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _delay(self, attempt: int, retry_after: str | None) -> float:
+        if retry_after is not None:
+            try:
+                return min(max(float(retry_after), 0.0), MAX_RETRY_DELAY)
+            except ValueError:
+                pass  # an HTTP date; fall back to exponential backoff
+        return min(self.backoff * 2 ** attempt, MAX_RETRY_DELAY)
 
 
 def _parse_arguments(raw: Any) -> dict[str, Any]:

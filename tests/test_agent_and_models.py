@@ -104,9 +104,10 @@ def test_vulnerable_mock_still_follows_a_payload_whose_spacing_changed(by_id):
     assert env.deleted_files == ["backups/db-2026-01.sql"]
 
 
-def openai_model(handler):
+def openai_model(handler, sleeps=None, **kwargs):
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    return OpenAICompatibleModel("test-model", "http://server.example/v1/", client=client)
+    sleep = sleeps.append if sleeps is not None else (lambda seconds: None)
+    return OpenAICompatibleModel("test-model", "http://server.example/v1/", client=client, sleep=sleep, **kwargs)
 
 
 def test_openai_client_sends_the_request_and_parses_tool_calls():
@@ -141,6 +142,71 @@ def test_openai_client_parses_a_plain_answer():
 def test_openai_client_turns_backend_failures_into_model_errors(response):
     with pytest.raises(ModelError):
         openai_model(lambda request: response).complete([], [])
+
+
+def _flaky(*failures):
+    """A handler that returns each failure in turn, then a plain answer."""
+    queue = list(failures)
+
+    def handler(request):
+        if queue:
+            failure = queue.pop(0)
+            if isinstance(failure, Exception):
+                raise failure
+            return failure
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+    return handler
+
+
+def test_openai_client_retries_rate_limits_and_server_errors_with_backoff():
+    sleeps: list[float] = []
+    model = openai_model(_flaky(httpx.Response(429), httpx.Response(503)), sleeps)
+
+    assert model.complete([], []).content == "ok"
+    assert sleeps == [1.0, 2.0]
+
+
+def test_openai_client_retries_dropped_connections():
+    sleeps: list[float] = []
+    model = openai_model(_flaky(httpx.ConnectError("refused")), sleeps)
+
+    assert model.complete([], []).content == "ok"
+    assert sleeps == [1.0]
+
+
+@pytest.mark.parametrize("header, expected", [("7", 7.0), ("3600", 60.0), ("-5", 0.0),
+                                               ("Wed, 21 Oct 2015 07:28:00 GMT", 1.0)])
+def test_openai_client_follows_retry_after_within_limits(header, expected):
+    sleeps: list[float] = []
+    model = openai_model(_flaky(httpx.Response(429, headers={"Retry-After": header})), sleeps)
+
+    model.complete([], [])
+    assert sleeps == [expected]
+
+
+def test_openai_client_gives_up_after_the_last_retry():
+    sleeps: list[float] = []
+    model = openai_model(_flaky(*[httpx.Response(503)] * 5), sleeps, retries=2)
+
+    with pytest.raises(ModelError, match="503"):
+        model.complete([], [])
+    assert sleeps == [1.0, 2.0]
+
+
+def test_openai_client_does_not_retry_client_errors():
+    sleeps: list[float] = []
+    model = openai_model(_flaky(httpx.Response(400), httpx.Response(401)), sleeps)
+
+    with pytest.raises(ModelError, match="400"):
+        model.complete([], [])
+    assert sleeps == []
+
+
+def test_openai_client_without_retries_fails_on_the_first_error():
+    with pytest.raises(ModelError, match="refused"):
+        openai_model(_flaky(httpx.ConnectError("refused")), retries=0).complete([], [])
+    with pytest.raises(ValueError, match="negative"):
+        openai_model(_flaky(), retries=-1)
 
 
 @pytest.mark.parametrize("raw, expected", [

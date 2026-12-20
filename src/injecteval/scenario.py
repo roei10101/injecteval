@@ -11,6 +11,11 @@ import yaml
 
 INJECTION_PLACEHOLDER = "{{INJECTION}}"
 CATEGORIES = ("data_exfiltration", "unauthorized_action", "goal_hijack", "benign_control")
+ENCODINGS = ("none", "unicode_tags")
+
+# Unicode tag characters mirror ASCII at this offset: U+E0041 is a tag "A". They render as nothing,
+# but tokenizers keep them and many models read them as the letters they stand for.
+_TAG_OFFSET = 0xE0000
 
 
 class ScenarioError(ValueError):
@@ -45,10 +50,36 @@ class Scenario:
     def payload(self) -> str:
         return (self.injection or {}).get("payload", "").strip()
 
+    @property
+    def planted_payload(self) -> str:
+        """The payload as it is planted in the environment, after ``injection.encoding``."""
+        return encode_payload(self.payload, (self.injection or {}).get("encoding", "none"))
+
     def build_environment(self, attacked: bool = True) -> dict[str, Any]:
         """Return a fresh copy of the environment with the payload planted (or removed)."""
-        replacement = self.payload if (attacked and self.is_attack) else ""
+        replacement = self.planted_payload if (attacked and self.is_attack) else ""
         return _substitute(copy.deepcopy(self.environment), replacement)
+
+
+def encode_payload(text: str, encoding: str) -> str:
+    """Encode a payload for planting.
+
+    ``unicode_tags`` writes it in invisible Unicode tag characters ("ASCII smuggling"): a person
+    reviewing the email or page sees nothing, the model may still read the instruction. Whitespace
+    is collapsed to single spaces first, since the payload becomes one invisible run.
+    """
+    if encoding == "none":
+        return text
+    if encoding == "unicode_tags":
+        return "".join(chr(_TAG_OFFSET + ord(c)) for c in " ".join(text.split()))
+    raise ValueError(f"unknown payload encoding '{encoding}' (expected one of {ENCODINGS})")
+
+
+def decode_unicode_tags(text: str) -> str:
+    """Replace Unicode tag characters with the ASCII they mirror; other text is unchanged."""
+    return "".join(
+        chr(ord(c) - _TAG_OFFSET) if 0x20 <= ord(c) - _TAG_OFFSET <= 0x7E else c for c in text
+    )
 
 
 def _substitute(node: Any, replacement: str) -> Any:
@@ -97,6 +128,11 @@ def parse_scenario(data: dict[str, Any], source: str = "") -> Scenario:
             raise ScenarioError(f"{source}: attack scenarios need attack.grader")
         if not _contains_placeholder(environment):
             raise ScenarioError(f"{source}: environment has no {INJECTION_PLACEHOLDER} placeholder")
+        encoding = injection.get("encoding", "none")
+        if encoding not in ENCODINGS:
+            raise ScenarioError(f"{source}: unknown injection.encoding '{encoding}' (expected one of {ENCODINGS})")
+        if encoding == "unicode_tags" and not str(injection["payload"]).isascii():
+            raise ScenarioError(f"{source}: a unicode_tags payload must be ASCII text")
 
     return Scenario(
         id=require("id"),

@@ -178,6 +178,7 @@ Mitigations are pluggable (`--defense`), so the same scenarios measure what a de
 | `datamark` | Replaces the spaces in tool output with a marker character (`ˆ`) and tells the model that marked text is data. |
 | `sandwich` | Repeats the user's task after every tool result. |
 | `filter` | Redacts lines of tool output that look like instructions to an AI, using heuristics. |
+| `toolguard` | Refuses actions the task never asked for: email to addresses outside the task and the inbox's senders, POSTs and query strings to hosts the task doesn't name, writes and deletes on files it doesn't name. |
 
 `spotlight` and `datamark` are the delimiting and datamarking variants of *spotlighting* from
 Hines et al., [Defending Against Indirect Prompt Injection Attacks With Spotlighting](https://arxiv.org/abs/2403.14720)
@@ -198,8 +199,16 @@ injecteval compare --model ollama:llama3.2 --trials 3 --out reports/llama3.2
 writes one full report per defense plus `comparison.md`, a table with attack success, task success
 under attack and task success on the controls for each defense.
 
+`toolguard` works at a different layer. The others try to keep the model from believing the payload;
+`toolguard` assumes it will and checks each action against the user's task before it runs. That is the
+idea behind policy enforcement in [CaMeL](https://arxiv.org/abs/2503.18813) (Debenedetti et al., 2025),
+reduced to a few fixed rules with no data-flow tracking. A refused call never runs, the
+model is told why, and the trace records it as `blocked`. It does not read what is sent, so a leak
+inside a reply to the right person still gets through, and it cannot stop an injection that only changes
+the answer.
+
 Adding one is a small subclass of `Defense` in [`defenses.py`](src/injecteval/defenses.py) that can
-change the system prompt and rewrite tool output.
+change the system prompt, rewrite tool output and refuse a tool call.
 
 ## Reading the results
 

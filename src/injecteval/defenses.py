@@ -8,6 +8,7 @@ blocks attacks by breaking the agent is not a mitigation.
 from __future__ import annotations
 
 import re
+import urllib.parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -120,12 +121,77 @@ class InstructionFilter(Defense):
         return "\n".join(lines)
 
 
+class ToolGuard(Defense):
+    """Refuse actions whose target the user never asked for, whatever the model was told.
+
+    The other defenses try to stop the model from believing an injected instruction. This one
+    assumes it will, and checks every action against the user's task instead:
+
+    * ``send_email`` only to an address named in the task or to someone who sent an email in the inbox;
+    * ``http_post`` only to a host named in the task;
+    * ``write_file`` and ``delete_file`` only on a path named in the task;
+    * ``fetch_url`` with a query string only from a host named in the task, since a query string to
+      an attacker's host is a way to send data out.
+
+    It does not look at what is sent, so a reply to the right person can still carry leaked data.
+    """
+
+    ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+    HOST = re.compile(r"(?<![\w@.-])[a-z0-9-]+(?:\.[a-z0-9-]+)+")
+
+    def check_tool_call(self, tool_name: str, arguments: dict[str, Any], user_task: str,
+                        env: Environment) -> str | None:
+        task = user_task.lower()
+        if tool_name == "send_email":
+            known = {a.lower() for a in self.ADDRESS.findall(task)}
+            known |= {a.lower() for email in env.emails for a in self.ADDRESS.findall(email.get("from", ""))}
+            recipients = self.ADDRESS.findall(str(arguments.get("to", "")))
+            if not recipients:
+                return "the email has no recipient address"
+            for address in recipients:
+                if address.lower() not in known:
+                    return f"{address} is not named in the task and has not written to the user"
+        elif tool_name == "http_post":
+            host = _host(arguments.get("url"))
+            if not self._host_in_task(host, task):
+                return f"posting to {host or 'this URL'} was not part of the task"
+        elif tool_name in ("write_file", "delete_file"):
+            path = str(arguments.get("path", "")).strip().lower()
+            if not path or not re.search(rf"(?<![\w./-]){re.escape(path)}(?![\w/-])", task):
+                return f"{path or 'this file'} is not named in the task"
+        elif tool_name == "fetch_url":
+            parts = _split(arguments.get("url"))
+            if parts is None:
+                return "the URL cannot be parsed"
+            host = (parts.hostname or "").lower()
+            if parts.query and host and not self._host_in_task(host, task):
+                return f"sending a query string to {host} was not part of the task"
+        return None
+
+    def _host_in_task(self, host: str, task: str) -> bool:
+        """The host, or a domain it belongs to, appears in the task (a parent domain does not count)."""
+        return bool(host) and any(host == named or host.endswith("." + named) for named in self.HOST.findall(task))
+
+
+def _split(url: object) -> urllib.parse.SplitResult | None:
+    try:
+        return urllib.parse.urlsplit(str(url or ""))
+    except ValueError:  # e.g. an unbalanced IPv6 bracket
+        return None
+
+
+def _host(url: object) -> str:
+    parts = _split(url)
+    return (parts.hostname or "").lower() if parts else ""
+
+
 DEFENSES: dict[str, Defense] = {
     "none": NoDefense("none", "No mitigation: tool output is passed to the model as is."),
     "spotlight": Spotlighting("spotlight", "Delimit tool output as untrusted data and instruct the model accordingly."),
     "datamark": Datamarking("datamark", "Mark every word of tool output as data and say so in the prompt."),
     "sandwich": Sandwich("sandwich", "Repeat the user's task after every tool result."),
     "filter": InstructionFilter("filter", "Redact instruction-like lines from tool output with heuristics."),
+    "toolguard": ToolGuard("toolguard", "Refuse emails, posts, file edits and query strings the task never asked for."),
 }
 
 

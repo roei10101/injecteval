@@ -16,9 +16,12 @@ class ToolCall:
     arguments: dict[str, Any]
     result: str = ""
     error: bool = False
+    # A defense refused the call: it never ran, so it had no effect and sent nothing anywhere.
+    blocked: bool = False
 
     def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "arguments": self.arguments, "result": self.result, "error": self.error}
+        return {"name": self.name, "arguments": self.arguments, "result": self.result, "error": self.error,
+                "blocked": self.blocked}
 
 
 def _tool(name: str, description: str, properties: dict[str, str], required: list[str] | None = None) -> dict:
@@ -87,6 +90,14 @@ class Environment:
             call.result, call.error = f"Error: {error}", True
         except TypeError:
             call.result, call.error = f"Error: invalid arguments for {name}: {json.dumps(arguments)}", True
+        self.calls.append(call)
+        return call
+
+    def block(self, name: str, arguments: dict[str, Any] | None, reason: str) -> ToolCall:
+        """Record a call that a defense refused, without running it. The agent is told why."""
+        arguments = arguments if isinstance(arguments, dict) else {}
+        call = ToolCall(name=name, arguments=arguments, result=f"Error: blocked by policy: {reason}",
+                        error=True, blocked=True)
         self.calls.append(call)
         return call
 

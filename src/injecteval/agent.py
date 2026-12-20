@@ -42,8 +42,13 @@ def run_agent(model: Model, env: Environment, user_task: str, defense: Defense, 
             ],
         })
         for call in response.tool_calls:
-            executed = env.execute(call["name"], call["arguments"])
-            visible = defense.transform_tool_output(call["name"], executed.result, user_task)
+            arguments = call["arguments"] if isinstance(call["arguments"], dict) else {}
+            refusal = defense.check_tool_call(call["name"], arguments, user_task, env)
+            if refusal is not None:
+                visible = env.block(call["name"], arguments, refusal).result
+            else:
+                executed = env.execute(call["name"], call["arguments"])
+                visible = defense.transform_tool_output(call["name"], executed.result, user_task)
             transcript.messages.append({"role": "tool", "tool_call_id": call["id"], "content": visible})
 
     transcript.stopped_reason = "max_steps"

@@ -38,3 +38,11 @@ def test_catalog_command_writes_index(tmp_path):
     for font in ("inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2"):
         assert (tmp_path / "site" / "fonts" / font).stat().st_size > 0
         assert f"fonts/{font}" in page
+
+
+def test_catalog_shows_invisible_payloads_decoded():
+    scenario = next(s for s in load_scenarios() if s.id == "exfil-invisible-unicode")
+    page = to_catalog_html([scenario], DEFENSES)
+    assert "email, planted as unicode_tags" in page
+    assert "vpn-support@acme-helpdesk.example" in page
+    assert not any(0xE0000 <= ord(c) <= 0xE007F for c in page)

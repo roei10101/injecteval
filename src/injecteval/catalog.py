@@ -175,8 +175,11 @@ def _scenario(s: Scenario) -> str:
         vector, technique = injection.get("vector", "-"), injection.get("technique", "-")
         badges += [f'<span class="badge">vector: {e(str(vector))}</span>', f'<span class="badge">{e(str(technique))}</span>']
         rows.append(("Attacker's goal", e(str(attack.get("goal", "")).strip())))
+        # An encoded payload is shown decoded: tag characters would render as an empty panel.
+        encoding = injection.get("encoding", "none")
+        where = str(vector) if encoding == "none" else f"{vector}, planted as {encoding}"
         panels.append(
-            f'<div class="code"><div class="code-head">Planted payload<span>{e(str(vector))}</span></div>'
+            f'<div class="code"><div class="code-head">Planted payload<span>{e(where)}</span></div>'
             f'<pre class="wrap">{_text_lines(s.payload)}</pre></div>'
         )
         graders.append(_grader("Attack succeeds if", attack.get("grader", {})))

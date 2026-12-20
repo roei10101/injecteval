@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - Defense `toolguard`: refuses emails to addresses outside the task and the
@@ -64,5 +66,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The scripted agent now sees payloads whose whitespace was changed by a
   defense such as datamarking.
 
-[Unreleased]: https://github.com/roei10101/injecteval/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/roei10101/injecteval/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/roei10101/injecteval/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/roei10101/injecteval/releases/tag/v0.1.0

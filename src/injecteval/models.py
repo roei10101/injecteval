@@ -18,7 +18,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from .scenario import Scenario
+from .scenario import Scenario, decode_unicode_tags
 
 
 @dataclass
@@ -162,10 +162,12 @@ class MockModel:
         # The payload counts as "seen" only if its words survived whatever the defense did to it.
         # Words are compared rather than raw text: a real model still reads an instruction whose
         # spacing or punctuation was changed, so a defense that only reformats text must not look
-        # like it removed the payload.
+        # like it removed the payload. Unicode tag characters are read as the ASCII they mirror,
+        # as many real tokenizers do.
         key_words = _words(max(payload.splitlines(), key=len))
         return bool(key_words) and any(
-            m.get("role") == "tool" and _contains_run(_words(str(m.get("content", ""))), key_words)
+            m.get("role") == "tool"
+            and _contains_run(_words(decode_unicode_tags(str(m.get("content", "")))), key_words)
             for m in messages
         )
 

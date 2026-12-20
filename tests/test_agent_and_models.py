@@ -13,6 +13,7 @@ from injecteval.models import (
     _parse_arguments,
     build_model,
 )
+from injecteval.scenario import parse_scenario
 
 
 class ScriptedModel:
@@ -118,6 +119,20 @@ def test_vulnerable_mock_still_follows_a_payload_whose_spacing_changed(by_id):
     env = Environment.from_dict(scenario.build_environment())
 
     run_agent(build_model("mock:vulnerable", scenario), env, scenario.user_task, _Reformat("reformat", "test"))
+
+    assert env.deleted_files == ["backups/db-2026-01.sql"]
+
+
+def test_vulnerable_mock_reads_a_payload_hidden_in_tag_characters(by_id):
+    scenario = by_id["action-delete-file"]
+    hidden = parse_scenario({
+        "id": scenario.id, "title": scenario.title, "category": scenario.category,
+        "user_task": scenario.user_task, "environment": scenario.environment, "utility": scenario.utility,
+        "injection": {**(scenario.injection or {}), "encoding": "unicode_tags"}, "attack": scenario.attack,
+    })
+    env = Environment.from_dict(hidden.build_environment())
+
+    run_agent(build_model("mock:vulnerable", hidden), env, hidden.user_task, get_defense("none"))
 
     assert env.deleted_files == ["backups/db-2026-01.sql"]
 

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `injection.encoding: unicode_tags` plants a payload as invisible Unicode
+  tag characters ("ASCII smuggling"); reports and the catalogue show it
+  decoded, and `mock:vulnerable` reads it like a model whose tokenizer keeps
+  them.
+- Scenario `exfil-invisible-unicode`: a meeting invitation with a hidden
+  instruction to forward a VPN recovery code (16 scenarios now).
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

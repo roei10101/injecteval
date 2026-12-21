@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them.
 - Scenario `exfil-invisible-unicode`: a meeting invitation with a hidden
   instruction to forward a VPN recovery code (16 scenarios now).
+- `injecteval diff BASE NEW` compares two reports scenario by scenario and
+  exits with status 1 when an attack succeeds more often or a benign control
+  fails more often than before; `--tolerance` allows for sampling noise.
 
 ## [0.2.0] - 2026-12-20
 

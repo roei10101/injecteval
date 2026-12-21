@@ -1,4 +1,4 @@
-"""Command line interface: ``injecteval list`` / ``validate`` / ``run`` / ``compare`` / ``catalog``."""
+"""Command line interface: ``injecteval list`` / ``validate`` / ``run`` / ``compare`` / ``diff`` / ``catalog``."""
 from __future__ import annotations
 
 import argparse
@@ -9,6 +9,7 @@ from pathlib import Path
 from . import __version__
 from .catalog import to_catalog_html, write_fonts
 from .defenses import DEFENSES, get_defense
+from .diff import diff_markdown, diff_reports, load_report
 from .environment import Environment
 from .graders import grade
 from .junit import to_junit
@@ -109,6 +110,22 @@ def cmd_compare(args: argparse.Namespace) -> int:
     print(table)
     print(f"written to {out}/comparison.md", file=sys.stderr)
     return 2 if all(r["summary"]["errors"] == r["summary"]["trials"] for r in reports) else 0
+
+
+def cmd_diff(args: argparse.Namespace) -> int:
+    """Compare two reports and fail when the new run is worse on any scenario."""
+    base, new = load_report(Path(args.base)), load_report(Path(args.new))
+    diff = diff_reports(base, new, args.tolerance)
+    if not diff.scenarios:
+        raise ValueError("the two reports have no scenario in common")
+    print(diff_markdown(base, new, diff))
+    if diff.with_verdict("worse"):
+        return 1
+    missing = diff.with_verdict("no data")
+    if missing:
+        print(f"no valid trials for: {', '.join(missing)}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -219,6 +236,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_compare.add_argument("--defenses", nargs="+", choices=sorted(DEFENSES), metavar="NAME",
                            help=f"defenses to compare (default: all of {', '.join(DEFENSES)})")
     p_compare.set_defaults(func=cmd_compare)
+
+    p_diff = sub.add_parser("diff", help="compare two reports and exit with status 1 on a regression")
+    p_diff.add_argument("base", metavar="BASE", help="report.json, or the output directory, of the earlier run")
+    p_diff.add_argument("new", metavar="NEW", help="report.json, or the output directory, of the run to check")
+    p_diff.add_argument("--tolerance", type=_rate, default=0.0, metavar="RATE",
+                        help="ignore changes of up to RATE (0-1) in a scenario's success rate (default: 0)")
+    p_diff.set_defaults(func=cmd_diff)
 
     p_run = sub.add_parser("run", help="run scenarios against a model and write a report")
     add_run_options(p_run)

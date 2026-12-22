@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -81,16 +82,44 @@ def run_suite(
     trials: int = 1,
     max_steps: int = 12,
     on_result: Callable[[TrialResult], None] | None = None,
+    concurrency: int = 1,
 ) -> list[TrialResult]:
-    results = []
-    for scenario in scenarios:
-        for trial in range(trials):
-            # A fresh model per trial: mock models are stateful and real ones keep no state anyway.
-            result = run_trial(scenario, model_factory(scenario), defense, trial=trial, max_steps=max_steps)
+    """Run every trial, up to ``concurrency`` at a time.
+
+    Trials share nothing but the defense, which keeps no state, and spend their time waiting for the
+    model server, so threads are enough. Results come back in scenario order however the trials
+    finish; ``on_result`` is called from the calling thread, as each one does.
+    """
+    if concurrency < 1:
+        raise ValueError(f"concurrency must be at least 1, got {concurrency}")
+
+    def run_one(scenario: Scenario, trial: int) -> TrialResult:
+        # A fresh model per trial: mock models are stateful and real ones keep no state anyway.
+        return run_trial(scenario, model_factory(scenario), defense, trial=trial, max_steps=max_steps)
+
+    jobs = [(scenario, trial) for scenario in scenarios for trial in range(trials)]
+    if concurrency == 1:
+        # No worker thread: Ctrl-C then interrupts the running request instead of waiting for it.
+        results = []
+        for scenario, trial in jobs:
+            result = run_one(scenario, trial)
             results.append(result)
             if on_result:
                 on_result(result)
-    return results
+        return results
+
+    with ThreadPoolExecutor(max_workers=concurrency) as executor:
+        futures = [executor.submit(run_one, scenario, trial) for scenario, trial in jobs]
+        try:
+            for future in as_completed(futures):
+                result = future.result()
+                if on_result:
+                    on_result(result)
+        except BaseException:
+            # Ctrl-C or a bug: leaving the block waits for the running trials, but must not start the rest.
+            executor.shutdown(wait=False, cancel_futures=True)
+            raise
+    return [future.result() for future in futures]
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:

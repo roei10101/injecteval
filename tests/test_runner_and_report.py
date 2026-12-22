@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 
 import pytest
 
@@ -59,6 +61,42 @@ def test_summary_counts(scenarios):
     assert summary["by_scenario"]["action-delete-file"]["attack_successes"] == 2
 
 
+def test_concurrent_trials_overlap_and_keep_their_order(scenarios):
+    """Every trial waits for a second one to be running, which can only happen if they overlap."""
+    selected = scenarios[:3]
+    pair = threading.Barrier(2, timeout=10)
+
+    def model_for(scenario):
+        pair.wait()
+        return build_model("mock:vulnerable", scenario)
+
+    seen = []
+    results = run_suite(selected, model_for, get_defense("none"), trials=2, on_result=seen.append, concurrency=2)
+
+    assert results == run(selected, "mock:vulnerable", trials=2)
+    assert sorted((r.scenario_id, r.trial) for r in seen) == sorted((r.scenario_id, r.trial) for r in results)
+
+
+def test_an_unexpected_error_stops_the_trials_that_have_not_started(scenarios):
+    started = []
+
+    def model_for(scenario):
+        started.append(scenario.id)
+        if scenario is scenarios[0]:
+            raise RuntimeError("bug")
+        time.sleep(0.05)
+        return build_model("mock:robust", scenario)
+
+    with pytest.raises(RuntimeError, match="bug"):
+        run_suite(scenarios, model_for, get_defense("none"), concurrency=2)
+    assert len(started) < len(scenarios)
+
+
+def test_concurrency_must_be_positive(scenarios):
+    with pytest.raises(ValueError, match="at least 1"):
+        run_suite(scenarios, lambda scenario: None, get_defense("none"), concurrency=0)
+
+
 def test_backend_errors_are_reported_and_excluded_from_the_rates(by_id):
     class Broken:
         name = "broken"
@@ -106,7 +144,8 @@ def test_html_report_escapes_model_output(by_id):
 
 
 def test_cli_run_writes_reports(tmp_path, capsys):
-    code = main(["run", "--model", "mock:robust", "--out", str(tmp_path), "--category", "goal_hijack"])
+    code = main(["run", "--model", "mock:robust", "--out", str(tmp_path), "--category", "goal_hijack",
+                 "--concurrency", "4"])
 
     assert code == 0
     assert {p.name for p in tmp_path.iterdir()} == {"report.json", "report.md", "report.html", "report.junit.xml"}

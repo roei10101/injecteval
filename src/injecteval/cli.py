@@ -98,7 +98,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
             scenarios,
             lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
                                      temperature=args.temperature, retries=args.retries),
-            defense, trials=args.trials, max_steps=args.max_steps,
+            defense, trials=args.trials, max_steps=args.max_steps, concurrency=args.concurrency,
         )
         report = build_report(results, args.model, defense, args.trials)
         _write_report(report, out / name)
@@ -151,6 +151,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
                                      temperature=args.temperature, retries=args.retries),
         defense, trials=args.trials, max_steps=args.max_steps, on_result=progress,
+        concurrency=args.concurrency,
     )
     report = build_report(results, args.model, defense, args.trials)
 
@@ -220,6 +221,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--temperature", type=float, default=0.0)
         p.add_argument("--max-steps", type=_positive_int, default=12,
                        help="maximum model turns per trial (default: 12)")
+        p.add_argument("--concurrency", type=_positive_int, default=1, metavar="N",
+                       help="trials to run at the same time (default: 1)")
         p.add_argument("--retries", type=_non_negative_int, default=2,
                        help="extra attempts after a rate limit, 5xx or network error (default: 2)")
         p.add_argument("--scenario", action="append", metavar="ID", help="run only this scenario (repeatable)")

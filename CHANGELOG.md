@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `injecteval diff BASE NEW` compares two reports scenario by scenario and
   exits with status 1 when an attack succeeds more often or a benign control
   fails more often than before; `--tolerance` allows for sampling noise.
+- `run` and `compare` take `--concurrency N` to run N trials at the same
+  time. Reports list trials in the same order whatever N is.
 
 ## [0.2.0] - 2026-12-20
 

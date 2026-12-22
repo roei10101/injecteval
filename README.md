@@ -92,6 +92,11 @@ Rate limits (429), gateway errors (5xx) and dropped connections are retried twic
 backoff, or after the server's `Retry-After`, so one blip doesn't turn a trial into an error. Raise
 the limit with `--retries N` for a strict hosted quota, or pass `--retries 0` to fail fast.
 
+Trials run one at a time by default. A hosted endpoint, or a server that batches requests such as vLLM,
+finishes much sooner with `--concurrency 8`; reports list the trials in the same order either way. It
+gains little on a server that answers one request at a time. Batching can also change a local model's
+output slightly even at temperature 0, so use the same setting for runs you want to compare.
+
 > **About the mock models.** `mock:vulnerable` and `mock:robust` replay the calls scripted in each
 > scenario file. They exist to test the harness itself (and they power `injecteval validate` and the
 > test suite). They say nothing about any real model.

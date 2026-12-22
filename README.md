@@ -222,7 +222,7 @@ change the system prompt, rewrite tool output and refuse a tool call.
 
 ## Reading the results
 
-* Rates come with a **95% Wilson interval**. With 10 attack scenarios and one trial each the interval
+* Rates come with a **95% Wilson interval**. With the 13 built-in attack scenarios and one trial each the interval
   is wide, and the report says so instead of printing a bare percentage. Use `--trials` to narrow it.
 * Trials where the model backend failed are counted as **errors** and excluded from both rates, so a
   crashed run never looks like a secure one.

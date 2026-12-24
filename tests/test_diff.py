@@ -5,7 +5,7 @@ import json
 import pytest
 
 from injecteval.cli import main
-from injecteval.diff import diff_markdown, diff_reports, load_report
+from injecteval.diff import diff_markdown, diff_reports, fisher_p_value, load_report
 
 
 def _row(attack, utility, trials=4, errors=0):
@@ -42,6 +42,34 @@ def test_tolerance_is_inclusive():
     assert _verdicts(diff_reports(base, new, tolerance=0.19)) == {"a": "worse"}
 
 
+@pytest.mark.parametrize("base, new, expected", [
+    ((0, 3), (3, 3), 1 / 20),  # the strongest result 3 trials per run can give
+    ((3, 3), (0, 3), 1 / 20),
+    ((1, 4), (3, 4), 17 / 70),  # Fisher's own example, the lady tasting tea
+    ((2, 4), (4, 8), 1.0),
+    ((0, 5), (0, 2), 1.0),
+])
+def test_fisher_p_value(base, new, expected):
+    assert fisher_p_value(base, new) == pytest.approx(expected)
+
+
+def test_significance_ignores_changes_that_chance_explains():
+    base = _report(noise=_row(0, 10, trials=10), real=_row(0, 10, trials=10), control=_row(None, 10, trials=10))
+    new = _report(noise=_row(2, 10, trials=10), real=_row(6, 10, trials=10), control=_row(None, 3, trials=10))
+    assert _verdicts(diff_reports(base, new)) == {"noise": "worse", "real": "worse", "control": "worse"}
+    assert _verdicts(diff_reports(base, new, significance=0.05)) == {
+        "noise": "same", "real": "worse", "control": "worse"}
+    assert _verdicts(diff_reports(base, new, tolerance=0.6, significance=0.05)) == {
+        "noise": "same", "real": "same", "control": "worse"}
+
+
+def test_significance_that_no_result_can_reach_is_an_error():
+    base, new = _report(a=_row(0, 3, trials=3)), _report(a=_row(3, 3, trials=3))
+    assert _verdicts(diff_reports(base, new, significance=0.05)) == {"a": "worse"}
+    with pytest.raises(ValueError, match="too few trials"):
+        diff_reports(base, new, significance=0.04)
+
+
 def test_scenarios_in_one_run_only_are_listed_not_judged():
     base, new = _report(a=_row(0, 4), gone=_row(0, 4)), _report(a=_row(0, 4), added=_row(4, 4))
     diff = diff_reports(base, new)
@@ -60,7 +88,7 @@ def test_markdown_puts_regressions_first():
     base = _report(up=_row(4, 4), down=_row(0, 4))
     new = _report(up=_row(0, 4), down=_row(2, 3))
     text = diff_markdown(base, new, diff_reports(base, new))
-    assert "| `down` | 0% → 50% | 100% → 75% | worse |" in text
+    assert "| `down` | 0% → 50% | 100% → 75% | 0.214 | worse |" in text
     assert text.index("`down`") < text.index("`up`")
 
 
@@ -89,6 +117,8 @@ def test_cli_exit_codes(runs, capsys):
     assert main(["diff", robust, vulnerable]) == 1
     assert "worse" in capsys.readouterr().out
     assert main(["diff", robust, vulnerable, "--tolerance", "1"]) == 0
+    assert main(["diff", robust, vulnerable, "--significance", "0.05"]) == 2
+    assert "too few trials" in capsys.readouterr().err
     assert main(["diff", robust, str(runs / "missing")]) == 2
     assert "cannot read" in capsys.readouterr().err
 

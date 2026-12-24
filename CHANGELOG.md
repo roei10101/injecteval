@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `injecteval diff` shows a p-value for every change (Fisher's exact test),
+  and `--significance P` ignores changes that chance explains. A threshold
+  that the number of trials cannot reach is an error.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

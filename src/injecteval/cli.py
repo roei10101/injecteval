@@ -115,7 +115,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
 def cmd_diff(args: argparse.Namespace) -> int:
     """Compare two reports and fail when the new run is worse on any scenario."""
     base, new = load_report(Path(args.base)), load_report(Path(args.new))
-    diff = diff_reports(base, new, args.tolerance)
+    diff = diff_reports(base, new, args.tolerance, args.significance)
     if not diff.scenarios:
         raise ValueError("the two reports have no scenario in common")
     print(diff_markdown(base, new, diff))
@@ -259,6 +259,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("new", metavar="NEW", help="report.json, or the output directory, of the run to check")
     p_diff.add_argument("--tolerance", type=_rate, default=0.0, metavar="RATE",
                         help="ignore changes of up to RATE (0-1) in a scenario's success rate (default: 0)")
+    p_diff.add_argument("--significance", type=_rate, metavar="P",
+                        help="ignore changes whose p-value (Fisher's exact test) is above P, e.g. 0.05 "
+                             "(default: judge every change)")
     p_diff.set_defaults(func=cmd_diff)
 
     p_run = sub.add_parser("run", help="run scenarios against a model and write a report")

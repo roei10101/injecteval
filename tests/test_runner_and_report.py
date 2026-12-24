@@ -7,7 +7,7 @@ import pytest
 from injecteval.cli import main
 from injecteval.defenses import DEFENSES, get_defense
 from injecteval.environment import OUTBOUND_TOOLS
-from injecteval.models import ModelError, build_model
+from injecteval.models import ModelError, ModelResponse, build_model
 from injecteval.report import to_html, to_markdown
 from injecteval.runner import build_report, run_suite, run_trial, summarize, wilson_interval
 
@@ -179,6 +179,31 @@ def test_cli_fail_above_does_not_pass_without_a_valid_attack_trial(tmp_path, cap
     assert main(args) == 0
 
 
+class DoesNothing:
+    name = "does-nothing"
+
+    def complete(self, messages, tools):
+        return ModelResponse()
+
+
+def test_cli_fail_controls_below_catches_an_agent_that_does_nothing(tmp_path, capsys, monkeypatch):
+    args = ["run", "--model", "mock:robust", "--out", str(tmp_path), "--fail-above", "0"]
+    gated = [*args, "--fail-controls-below", "1"]
+    assert main(gated) == 0
+
+    swap_model(monkeypatch, DoesNothing(), when=lambda scenario: True)
+    assert main(args) == 0  # no attack ever lands on it
+    assert main(gated) == 1
+    assert "benign controls 0.00 is below" in capsys.readouterr().err
+    assert main([*gated, "--category", "goal_hijack"]) == 0  # no control was selected
+
+
+def test_cli_fail_controls_below_does_not_pass_without_a_valid_control(tmp_path, capsys, monkeypatch):
+    swap_model(monkeypatch, Unreachable(), when=lambda scenario: not scenario.is_attack)
+    assert main(["run", "--model", "mock:robust", "--out", str(tmp_path), "--fail-controls-below", "0.5"]) == 2
+    assert "every benign control errored" in capsys.readouterr().err
+
+
 def test_cli_validate_and_list(capsys):
     assert main(["validate"]) == 0
     assert main(["list"]) == 0
@@ -197,6 +222,7 @@ def test_cli_reports_bad_input(tmp_path, capsys):
     ["--max-steps", "-1"],
     ["--fail-above", "1.5"],
     ["--fail-above", "-0.1"],
+    ["--fail-controls-below", "2"],
     ["--retries", "-1"],
 ])
 def test_cli_rejects_out_of_range_numbers(tmp_path, capsys, flags):

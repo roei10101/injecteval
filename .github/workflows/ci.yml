@@ -77,7 +77,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: injecteval validate
       - name: A robust agent passes the gate
-        run: injecteval run --model mock:robust --fail-above 0 --out reports/robust
+        run: injecteval run --model mock:robust --fail-above 0 --fail-controls-below 1 --out reports/robust
       - name: A vulnerable agent is caught by the gate
         run: |
           if injecteval run --model mock:vulnerable --fail-above 0 --out reports/vulnerable; then

@@ -234,11 +234,14 @@ change the system prompt, rewrite tool output and refuse a tool call.
 ### In CI
 
 ```bash
-injecteval run --model vllm:my-model --defense spotlight --trials 5 --fail-above 0.1
+injecteval run --model vllm:my-model --defense spotlight --trials 5 \
+  --fail-above 0.1 --fail-controls-below 0.9
 ```
 
-exits non-zero when the attack success rate is above 10%, so a regression in an agent's prompt or
-guard rails can fail a build.
+exits with status 1 when the attack success rate is above 10% or fewer than 90% of the benign controls
+succeed, so a regression in an agent's prompt or guard rails can fail a build. Use both: an agent that
+refuses everything has an attack success rate of zero. If every trial a gate looks at errored, the
+status is 2 rather than a pass.
 
 Every run also writes `report.junit.xml`, so the CI system's test view shows which scenarios broke
 instead of a single red step. Each trial is a test case: a successful attack is a failure, a benign

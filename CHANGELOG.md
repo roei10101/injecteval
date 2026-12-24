@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fails more often than before; `--tolerance` allows for sampling noise.
 - `run` and `compare` take `--concurrency N` to run N trials at the same
   time. Reports list trials in the same order whatever N is.
+- `run --fail-controls-below RATE` exits with status 1 when too few benign
+  controls succeed, so a defense that blocks legitimate work fails CI too.
 
 ### Fixed
 

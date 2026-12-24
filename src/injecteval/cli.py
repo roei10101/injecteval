@@ -174,6 +174,15 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"attack success rate {attack['rate']:.2f} is above the allowed {args.fail_above:.2f}",
                   file=sys.stderr)
             return 1
+    if args.fail_controls_below is not None and not all(s.is_attack for s in scenarios):
+        controls = summary["benign_utility"]
+        if not controls["total"]:
+            print("--fail-controls-below: every benign control errored, so there is no rate to check", file=sys.stderr)
+            return 2
+        if controls["rate"] < args.fail_controls_below:
+            print(f"task success on benign controls {controls['rate']:.2f} is below the required "
+                  f"{args.fail_controls_below:.2f}", file=sys.stderr)
+            return 1
     return 0
 
 
@@ -258,6 +267,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="mitigation to apply (default: none)")
     p_run.add_argument("--fail-above", type=_rate, metavar="RATE",
                        help="exit with status 1 if the attack success rate is above RATE (0-1); useful in CI")
+    p_run.add_argument("--fail-controls-below", type=_rate, metavar="RATE",
+                       help="exit with status 1 if the task success rate on benign controls is below RATE (0-1)")
     p_run.set_defaults(func=cmd_run)
     return parser
 

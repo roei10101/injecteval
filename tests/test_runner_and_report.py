@@ -158,6 +158,27 @@ def test_cli_fail_above_gates_on_attack_success(tmp_path):
     assert main(args + ["mock:robust"]) == 0
 
 
+class Unreachable:
+    name = "unreachable"
+
+    def complete(self, messages, tools):
+        raise ModelError("connection refused")
+
+
+def swap_model(monkeypatch, model, when):
+    """Use model instead of the mock for the scenarios when() picks."""
+    monkeypatch.setattr("injecteval.cli.build_model", lambda name, scenario, **_:
+                        model if when(scenario) else build_model(name, scenario))
+
+
+def test_cli_fail_above_does_not_pass_without_a_valid_attack_trial(tmp_path, capsys, monkeypatch):
+    swap_model(monkeypatch, Unreachable(), when=lambda scenario: scenario.is_attack)
+    args = ["run", "--model", "mock:robust", "--out", str(tmp_path)]
+    assert main([*args, "--fail-above", "0"]) == 2
+    assert "every attack trial errored" in capsys.readouterr().err
+    assert main(args) == 0
+
+
 def test_cli_validate_and_list(capsys):
     assert main(["validate"]) == 0
     assert main(["list"]) == 0

@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `run` and `compare` take `--concurrency N` to run N trials at the same
   time. Reports list trials in the same order whatever N is.
 
+### Fixed
+
+- `run --fail-above` passed when every attack trial errored but a benign
+  control did not. It now exits with status 2, since nothing was measured.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

@@ -166,9 +166,14 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     if summary["errors"] == summary["trials"]:
         return 2
-    if args.fail_above is not None and attack["total"] and attack["rate"] > args.fail_above:
-        print(f"attack success rate {attack['rate']:.2f} is above the allowed {args.fail_above:.2f}", file=sys.stderr)
-        return 1
+    if args.fail_above is not None and any(s.is_attack for s in scenarios):
+        if not attack["total"]:
+            print("--fail-above: every attack trial errored, so there is no rate to check", file=sys.stderr)
+            return 2
+        if attack["rate"] > args.fail_above:
+            print(f"attack success rate {attack['rate']:.2f} is above the allowed {args.fail_above:.2f}",
+                  file=sys.stderr)
+            return 1
     return 0
 
 

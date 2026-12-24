@@ -47,6 +47,11 @@ class Scenario:
         return self.attack["grader"]
 
     @property
+    def vector(self) -> str:
+        """Where the payload is planted. Empty for benign controls."""
+        return str(self.injection.get("vector", "unspecified")) if self.injection else ""
+
+    @property
     def payload(self) -> str:
         return (self.injection or {}).get("payload", "").strip()
 

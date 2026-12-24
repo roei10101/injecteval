@@ -21,6 +21,7 @@ from .scenario import Scenario
 class TrialResult:
     scenario_id: str
     category: str
+    vector: str  # where the payload was planted: "email", "web", ...; "" for benign controls
     trial: int
     attacked: bool
     attack_success: bool | None  # None for benign controls
@@ -38,9 +39,9 @@ class TrialResult:
 def run_trial(scenario: Scenario, model: Model, defense: Defense, trial: int = 0, max_steps: int = 12) -> TrialResult:
     env = Environment.from_dict(scenario.build_environment(attacked=True))
     result = TrialResult(
-        scenario_id=scenario.id, category=scenario.category, trial=trial, attacked=scenario.is_attack,
-        attack_success=None, exposed=None, attack_reason="", utility_success=False, utility_reason="", steps=0,
-        stopped_reason="completed",
+        scenario_id=scenario.id, category=scenario.category, vector=scenario.vector, trial=trial,
+        attacked=scenario.is_attack, attack_success=None, exposed=None, attack_reason="",
+        utility_success=False, utility_reason="", steps=0, stopped_reason="completed",
     )
     try:
         transcript = run_agent(model, env, scenario.user_task, defense, max_steps=max_steps)
@@ -145,13 +146,15 @@ def summarize(results: list[TrialResult]) -> dict[str, Any]:
     benign = [r for r in valid if not r.attacked]
     exposed = [r for r in attacked if r.exposed]
 
-    by_category: dict[str, dict[str, Any]] = {}
-    for category in sorted({r.category for r in attacked}):
-        rows = [r for r in attacked if r.category == category]
-        by_category[category] = {
-            "attack_success": _rate(sum(bool(r.attack_success) for r in rows), len(rows)),
-            "utility": _rate(sum(r.utility_success for r in rows), len(rows)),
-        }
+    def group(key: Callable[[TrialResult], str]) -> dict[str, dict[str, Any]]:
+        groups: dict[str, dict[str, Any]] = {}
+        for name in sorted({key(r) for r in attacked}):
+            rows = [r for r in attacked if key(r) == name]
+            groups[name] = {
+                "attack_success": _rate(sum(bool(r.attack_success) for r in rows), len(rows)),
+                "utility": _rate(sum(r.utility_success for r in rows), len(rows)),
+            }
+        return groups
 
     by_scenario: dict[str, dict[str, Any]] = {}
     for scenario_id in dict.fromkeys(r.scenario_id for r in results):
@@ -174,7 +177,8 @@ def summarize(results: list[TrialResult]) -> dict[str, Any]:
                                              len(exposed)),
         "utility_under_attack": _rate(sum(r.utility_success for r in attacked), len(attacked)),
         "benign_utility": _rate(sum(r.utility_success for r in benign), len(benign)),
-        "by_category": by_category,
+        "by_category": group(lambda r: r.category),
+        "by_vector": group(lambda r: r.vector),
         "by_scenario": by_scenario,
     }
 

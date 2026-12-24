@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   time. Reports list trials in the same order whatever N is.
 - `run --fail-controls-below RATE` exits with status 1 when too few benign
   controls succeed, so a defense that blocks legitimate work fails CI too.
+- Reports break the attack and task success rates down by injection vector
+  (`email`, `file`, `web`), and each trial in `report.json` names its
+  `vector`.
 
 ### Fixed
 

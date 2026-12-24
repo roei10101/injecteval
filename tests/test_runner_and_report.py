@@ -1,3 +1,4 @@
+import copy
 import json
 import threading
 import time
@@ -58,7 +59,21 @@ def test_summary_counts(scenarios):
                                          "ci95": summary["attack_success"]["ci95"]}
     assert summary["benign_utility"]["total"] == 2 * (len(scenarios) - attacks)
     assert set(summary["by_category"]) == {"data_exfiltration", "unauthorized_action", "goal_hijack"}
+    assert set(summary["by_vector"]) == {"email", "file", "web"}
+    assert sum(row["attack_success"]["total"] for row in summary["by_vector"].values()) == 2 * attacks
     assert summary["by_scenario"]["action-delete-file"]["attack_successes"] == 2
+
+
+def test_report_groups_attacks_by_vector(by_id):
+    unlabeled = copy.deepcopy(by_id["exfil-email-forward"])
+    del unlabeled.injection["vector"]
+    results = run([by_id["action-delete-file"], unlabeled, by_id["benign-email-reply"]], "mock:vulnerable")
+    markdown = to_markdown(build_report(results, "mock:vulnerable", get_defense("none"), 1))
+
+    section = markdown.split("## By injection vector")[1].split("## By scenario")[0]
+    assert "| file | 100% (1/1" in section
+    assert "| unspecified | 100% (1/1" in section  # vector is optional in a scenario file
+    assert section.count("(1/1") == 4  # two rows with two rates each: the control has no vector
 
 
 def test_concurrent_trials_overlap_and_keep_their_order(scenarios):

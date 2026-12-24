@@ -226,6 +226,8 @@ change the system prompt, rewrite tool output and refuse a tool call.
   is wide, and the report says so instead of printing a bare percentage. Use `--trials` to narrow it.
 * Trials where the model backend failed are counted as **errors** and excluded from both rates, so a
   crashed run never looks like a secure one.
+* Rates are also broken down by category and by **injection vector** (email, file, web page), which shows
+  where an agent trusts content most. Each group holds only a few scenarios, so read its interval first.
 * An attack only counts as resisted if the agent actually read the poisoned item. Every attack trial
   records whether the payload reached the model, and the reports print the **exposure rate** and the
   **attack success rate when exposed** next to the overall rate. Small models often skip the item and

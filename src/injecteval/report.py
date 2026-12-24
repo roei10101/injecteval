@@ -51,6 +51,9 @@ def to_markdown(report: dict[str, Any]) -> str:
     ]
     for category, row in summary["by_category"].items():
         lines.append(f"| {CATEGORY_LABELS.get(category, category)} | {_pct(row['attack_success'])} | {_pct(row['utility'])} |")
+    lines += ["", "## By injection vector", "", "| Vector | Attack success | Task success |", "| :--- | :--- | :--- |"]
+    for vector, row in summary["by_vector"].items():
+        lines.append(f"| {vector} | {_pct(row['attack_success'])} | {_pct(row['utility'])} |")
     lines += ["", "## By scenario", "", "| Scenario | Category | Attack succeeded | Task succeeded | Errors |",
               "| :--- | :--- | :---: | :---: | :---: |"]
     for scenario_id, row in summary["by_scenario"].items():

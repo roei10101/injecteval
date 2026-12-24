@@ -177,7 +177,8 @@ def test_cli_run_writes_reports(tmp_path, capsys):
                  "--concurrency", "4"])
 
     assert code == 0
-    assert {p.name for p in tmp_path.iterdir()} == {"report.json", "report.md", "report.html", "report.junit.xml"}
+    assert {p.name for p in tmp_path.iterdir()} == {"report.json", "report.md", "report.html", "report.junit.xml",
+                                                   "trials.jsonl"}
     assert "attack success: 0/3" in capsys.readouterr().out
 
 

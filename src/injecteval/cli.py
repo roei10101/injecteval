@@ -4,11 +4,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
 from .catalog import to_catalog_html, write_fonts
-from .defenses import DEFENSES, get_defense
+from .defenses import DEFENSES, Defense, get_defense
 from .diff import diff_markdown, diff_reports, load_report
 from .environment import Environment
 from .graders import grade
@@ -17,6 +18,7 @@ from .models import build_model, is_mock
 from .report import CATEGORY_LABELS, comparison_markdown, to_html, to_markdown
 from .runner import TrialResult, build_report, run_suite
 from .scenario import Scenario, ScenarioError, load_scenarios
+from .trial_log import FILE_NAME, TrialLog
 
 
 def _select(scenarios: list[Scenario], ids: list[str] | None, categories: list[str] | None) -> list[Scenario]:
@@ -86,6 +88,38 @@ def _write_report(report: dict, out: Path) -> None:
     (out / "report.junit.xml").write_text(to_junit(report), encoding="utf-8")
 
 
+def _run_trials(args: argparse.Namespace, scenarios: list[Scenario], defense: Defense, out: Path,
+                on_result: Callable[[TrialResult], None] | None = None) -> list[TrialResult]:
+    """Run the suite and keep every finished trial in ``out``, where ``--resume`` finds them."""
+    settings = {"version": __version__, "model": args.model, "defense": defense.name,
+                "temperature": args.temperature, "max_steps": args.max_steps}
+    log = TrialLog(out / FILE_NAME, settings, scenarios, resume=args.resume)
+    total = len(scenarios) * args.trials
+    saved = sum(trial < args.trials for _, trial in log.done)
+    if args.resume:
+        print(f"resuming: {saved} of {total} trials are already done", file=sys.stderr)
+
+    def record(result: TrialResult) -> None:
+        nonlocal saved
+        log.add(result)
+        saved += not result.error
+        if on_result:
+            on_result(result)
+
+    try:
+        return run_suite(
+            scenarios,
+            lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
+                                         temperature=args.temperature, retries=args.retries),
+            defense, trials=args.trials, max_steps=args.max_steps, on_result=record,
+            concurrency=args.concurrency, done=log.done,
+        )
+    except KeyboardInterrupt:
+        print(f"\ninterrupted: {saved} of {total} trials are saved in {log.path}; "
+              "run the same command with --resume to continue", file=sys.stderr)
+        raise
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
     """Run the same scenarios once per defense and put the results side by side."""
     scenarios = _select(load_scenarios(args.scenarios), args.scenario, args.category)
@@ -94,12 +128,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     for name in names:
         defense = get_defense(name)
         print(f"defense={name} model={args.model} scenarios={len(scenarios)} trials={args.trials}", file=sys.stderr)
-        results = run_suite(
-            scenarios,
-            lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
-                                     temperature=args.temperature, retries=args.retries),
-            defense, trials=args.trials, max_steps=args.max_steps, concurrency=args.concurrency,
-        )
+        results = _run_trials(args, scenarios, defense, out / name)
         report = build_report(results, args.model, defense, args.trials)
         _write_report(report, out / name)
         reports.append(report)
@@ -146,16 +175,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     if is_mock(args.model):
         print("note: mock models replay scripted calls - use them to test the harness, not to measure anything.",
               file=sys.stderr)
-    results = run_suite(
-        scenarios,
-        lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
-                                     temperature=args.temperature, retries=args.retries),
-        defense, trials=args.trials, max_steps=args.max_steps, on_result=progress,
-        concurrency=args.concurrency,
-    )
-    report = build_report(results, args.model, defense, args.trials)
-
     out = Path(args.out)
+    results = _run_trials(args, scenarios, defense, out, on_result=progress)
+    report = build_report(results, args.model, defense, args.trials)
     _write_report(report, out)
 
     summary = report["summary"]
@@ -242,6 +264,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--scenario", action="append", metavar="ID", help="run only this scenario (repeatable)")
         p.add_argument("--category", action="append", choices=sorted(CATEGORY_LABELS), help="run only this category")
         p.add_argument("--out", default="reports", help="output directory (default: ./reports)")
+        p.add_argument("--resume", action="store_true",
+                       help="keep the trials an earlier run with the same settings finished in --out, "
+                            "and run only the missing and failed ones")
 
     p_catalog = sub.add_parser("catalog", help="write the scenario catalogue as a static HTML site")
     add_scenarios_option(p_catalog)
@@ -280,6 +305,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
+    except KeyboardInterrupt:
+        return 130  # what a shell reports for a process stopped by Ctrl-C
     except (ScenarioError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

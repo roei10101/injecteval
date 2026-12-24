@@ -97,6 +97,23 @@ finishes much sooner with `--concurrency 8`; reports list the trials in the same
 gains little on a server that answers one request at a time. Batching can also change a local model's
 output slightly even at temperature 0, so use the same setting for runs you want to compare.
 
+A long run survives an interruption. Every finished trial is added to `trials.jsonl` in the output
+directory right away, and the same command with `--resume` runs only what is missing, including trials
+that ended in a backend error:
+
+```console
+$ injecteval run --model ollama:llama3.2 --trials 10 --out reports/llama3.2
+...
+^C
+interrupted: 74 of 160 trials are saved in reports/llama3.2/trials.jsonl; run the same command with --resume to continue
+$ injecteval run --model ollama:llama3.2 --trials 10 --out reports/llama3.2 --resume
+resuming: 74 of 160 trials are already done
+```
+
+With a higher `--trials`, `--resume` adds trials to a finished run. It refuses to mix results from another
+model, defense, temperature, step limit or version of injecteval, and runs a scenario again if its file
+changed. Without `--resume`, a run starts over and replaces the earlier trials. `compare` takes it too.
+
 > **About the mock models.** `mock:vulnerable` and `mock:robust` replay the calls scripted in each
 > scenario file. They exist to test the harness itself (and they power `injecteval validate` and the
 > test suite). They say nothing about any real model.
@@ -331,6 +348,7 @@ src/injecteval/
 ├── defenses.py      # pluggable mitigations
 ├── graders.py       # deterministic graders over the recorded trace
 ├── runner.py        # trials, aggregation, confidence intervals
+├── trial_log.py     # finished trials on disk, for --resume
 ├── report.py        # Markdown and HTML reports
 ├── diff.py          # per-scenario comparison of two reports
 ├── catalog.py       # the static scenario catalogue

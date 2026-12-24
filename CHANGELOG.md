@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `injecteval diff` shows a p-value for every change (Fisher's exact test),
   and `--significance P` ignores changes that chance explains. A threshold
   that the number of trials cannot reach is an error.
+- `run` and `compare` write every finished trial to `trials.jsonl` in the
+  output directory, and `--resume` continues from there after an interruption,
+  retries trials that errored, or adds trials to a finished run.
+
+### Changed
+
+- Ctrl-C ends `run` and `compare` with status 130 and a note on how to resume,
+  instead of a traceback.
 
 ## [0.3.0] - 2026-12-24
 

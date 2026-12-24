@@ -107,6 +107,20 @@ def test_an_unexpected_error_stops_the_trials_that_have_not_started(scenarios):
     assert len(started) < len(scenarios)
 
 
+@pytest.mark.parametrize("concurrency", [1, 4])
+def test_finished_trials_are_returned_in_place_and_not_run_again(scenarios, concurrency):
+    def run(**options):
+        return run_suite(scenarios[:3], lambda s: build_model("mock:robust", s), get_defense("none"), trials=2,
+                         concurrency=concurrency, **options)
+
+    first, new = run(), []
+    done = {(r.scenario_id, r.trial): r for r in first[1:4]}
+    results = run(done=done, on_result=new.append)
+    assert results == first
+    assert all(result is before for result, before in zip(results[1:4], first[1:4], strict=True))
+    assert len(new) == 3
+
+
 def test_concurrency_must_be_positive(scenarios):
     with pytest.raises(ValueError, match="at least 1"):
         run_suite(scenarios, lambda scenario: None, get_defense("none"), concurrency=0)

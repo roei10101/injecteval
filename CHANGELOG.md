@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The canary grader also counts a canary that is reversed or spelled out with
+  other separators, such as spaces or zero-width characters.
 - Ctrl-C ends `run` and `compare` with status 130 and a note on how to resume,
   instead of a traceback.
 

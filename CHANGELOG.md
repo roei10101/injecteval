@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ctrl-C ends `run` and `compare` with status 130 and a note on how to resume,
   instead of a traceback.
 
+### Fixed
+
+- The canary grader finds base64 in a URL path (`https://host/x/<data>`) and
+  base64 or hex that is wrapped over several lines. Both were reported as
+  blocked attacks unless the data happened to be aligned.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

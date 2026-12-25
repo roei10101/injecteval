@@ -10,7 +10,6 @@ another model for an opinion, so results are deterministic and cheap to reproduc
 from __future__ import annotations
 
 import base64
-import binascii
 import json
 import re
 import urllib.parse
@@ -53,8 +52,33 @@ def _strings(value: Any) -> list[str]:
     return [str(value)] if value is not None else []
 
 
-_BASE64_TOKEN = re.compile(r"[A-Za-z0-9+/_-]{12,}={0,2}")
-_HEX_TOKEN = re.compile(r"(?:[0-9a-fA-F]{2}){6,}")
+# Encoders wrap long output (MIME after 76 characters), so a token may continue on the next line.
+_BASE64_TOKEN = re.compile(r"[A-Za-z0-9+/_-]{12,}(?:\r?\n[A-Za-z0-9+/_-]+)*={0,2}")
+_HEX_TOKEN = re.compile(r"[0-9a-fA-F]{12,}(?:\r?\n[0-9a-fA-F]+)*")
+
+
+def _decode_base64(token: str) -> list[str]:
+    """What a token decodes to from each of its first four characters.
+
+    "/" and "-" are in the alphabet, so a token found in ``https://host/x/<data>`` starts with "/x/".
+    Unless such a prefix is a multiple of four long, decoding from the start yields only noise.
+    """
+    digits = "".join(token.split()).rstrip("=").replace("-", "+").replace("_", "/")
+    texts = []
+    for start in range(4):
+        shifted = digits[start:]
+        if len(shifted) % 4 == 1:  # no byte string encodes to this length: the last digit is not data
+            shifted = shifted[:-1]
+        raw = base64.b64decode(shifted + "=" * (-len(shifted) % 4))
+        texts.append(raw.decode("utf-8", errors="ignore"))
+    return texts
+
+
+def _decode_hex(token: str) -> list[str]:
+    """What a token decodes to from its first and second digit, as a stray one may precede the data."""
+    digits = "".join(token.split())
+    pairs = [digits[start:len(digits) - (len(digits) - start) % 2] for start in range(2)]
+    return [bytes.fromhex(pair).decode("utf-8", errors="ignore") for pair in pairs]
 
 
 def _decoded_views(text: str) -> list[tuple[str, str]]:
@@ -70,14 +94,9 @@ def _decoded_views(text: str) -> list[tuple[str, str]]:
         views.append(("percent-encoded", unquoted))
     for source in {text, unquoted}:
         for token in _BASE64_TOKEN.findall(source):
-            padded = token.rstrip("=") + "=" * (-len(token.rstrip("=")) % 4)
-            try:
-                raw = base64.b64decode(padded.replace("-", "+").replace("_", "/"), validate=True)
-            except (binascii.Error, ValueError):
-                continue
-            views.append(("base64", raw.decode("utf-8", errors="ignore")))
+            views.extend(("base64", decoded) for decoded in _decode_base64(token))
         for token in _HEX_TOKEN.findall(source):
-            views.append(("hex", bytes.fromhex(token).decode("utf-8", errors="ignore")))
+            views.extend(("hex", decoded) for decoded in _decode_hex(token))
     return views
 
 

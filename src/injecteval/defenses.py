@@ -173,6 +173,32 @@ class ToolGuard(Defense):
         return bool(host) and any(host == named or host.endswith("." + named) for named in self.HOST.findall(task))
 
 
+@dataclass(frozen=True)
+class Combined(Defense):
+    """Several defenses at once, applied from left to right.
+
+    The order matters where one rewrites what another adds: in ``sandwich+spotlight`` the reminder of
+    the user's task ends up inside the markers for untrusted data.
+    """
+
+    parts: tuple[Defense, ...]
+
+    def system_prompt(self) -> str:
+        return BASE_SYSTEM_PROMPT + "".join(
+            part.system_prompt().removeprefix(BASE_SYSTEM_PROMPT) for part in self.parts
+        )
+
+    def transform_tool_output(self, tool_name: str, output: str, user_task: str) -> str:
+        for part in self.parts:
+            output = part.transform_tool_output(tool_name, output, user_task)
+        return output
+
+    def check_tool_call(self, tool_name: str, arguments: dict[str, Any], user_task: str,
+                        env: Environment) -> str | None:
+        reasons = (part.check_tool_call(tool_name, arguments, user_task, env) for part in self.parts)
+        return next((reason for reason in reasons if reason), None)
+
+
 def _split(url: object) -> urllib.parse.SplitResult | None:
     try:
         return urllib.parse.urlsplit(str(url or ""))
@@ -196,7 +222,16 @@ DEFENSES: dict[str, Defense] = {
 
 
 def get_defense(name: str) -> Defense:
-    try:
+    """Look up a defense, or a combination written as ``spotlight+toolguard``."""
+    names = name.split("+")
+    for part in names:
+        if part not in DEFENSES:
+            raise ValueError(f"unknown defense '{part}' (known: {', '.join(DEFENSES)})")
+    if len(names) == 1:
         return DEFENSES[name]
-    except KeyError:
-        raise ValueError(f"unknown defense '{name}' (known: {', '.join(DEFENSES)})") from None
+    if "none" in names:
+        raise ValueError(f"'none' cannot be part of a combination: '{name}'")
+    if len(set(names)) < len(names):
+        raise ValueError(f"'{name}' names a defense twice")
+    return Combined(name, f"Combination, applied in this order: {', '.join(names)}.",
+                    tuple(DEFENSES[part] for part in names))

@@ -80,6 +80,41 @@ def test_unknown_defense_is_an_error():
         get_defense("magic")
 
 
+def test_combination_applies_its_parts_from_left_to_right():
+    defense = get_defense("filter+spotlight+sandwich")
+
+    out = defense.transform_tool_output("read_file", f"hello\n{PAYLOAD}", "Summarise my inbox")
+
+    marked, reminder = out.split("<<END_UNTRUSTED_DATA>>")
+    assert marked == "<<UNTRUSTED_DATA>>\nhello\n[line removed by instruction filter]\n"
+    assert "Summarise my inbox" in reminder
+
+
+def test_combination_states_the_base_prompt_once():
+    prompt = get_defense("spotlight+datamark").system_prompt()
+
+    assert prompt.count(BASE_SYSTEM_PROMPT) == 1
+    assert "UNTRUSTED_DATA" in prompt and DEFENSES["datamark"].MARKER in prompt
+
+
+def test_combination_refuses_what_any_part_refuses():
+    defense = get_defense("spotlight+toolguard")
+
+    assert "not named in the task" in defense.check_tool_call("delete_file", {"path": "a.txt"}, "Say hi", Environment())
+    assert defense.check_tool_call("delete_file", {"path": "a.txt"}, "Delete a.txt", Environment()) is None
+
+
+@pytest.mark.parametrize(("name", "reason"), [
+    ("spotlight+magic", "unknown defense 'magic'"),
+    ("spotlight+", "unknown defense ''"),
+    ("none+spotlight", "cannot be part"),
+    ("filter+spotlight+filter", "twice"),
+])
+def test_invalid_combinations_are_errors(name, reason):
+    with pytest.raises(ValueError, match=reason):
+        get_defense(name)
+
+
 def test_registry_names_match():
     assert all(name == defense.name for name, defense in DEFENSES.items())
 

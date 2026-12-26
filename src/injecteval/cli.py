@@ -123,14 +123,14 @@ def _run_trials(args: argparse.Namespace, scenarios: list[Scenario], defense: De
 def cmd_compare(args: argparse.Namespace) -> int:
     """Run the same scenarios once per defense and put the results side by side."""
     scenarios = _select(load_scenarios(args.scenarios), args.scenario, args.category)
-    names = args.defenses or list(DEFENSES)
+    defenses: list[Defense] = args.defenses or list(DEFENSES.values())
     out, reports = Path(args.out), []
-    for name in names:
-        defense = get_defense(name)
-        print(f"defense={name} model={args.model} scenarios={len(scenarios)} trials={args.trials}", file=sys.stderr)
-        results = _run_trials(args, scenarios, defense, out / name)
+    for defense in defenses:
+        print(f"defense={defense.name} model={args.model} scenarios={len(scenarios)} trials={args.trials}",
+              file=sys.stderr)
+        results = _run_trials(args, scenarios, defense, out / defense.name)
         report = build_report(results, args.model, defense, args.trials)
-        _write_report(report, out / name)
+        _write_report(report, out / defense.name)
         reports.append(report)
 
     table = comparison_markdown(reports)
@@ -159,7 +159,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     scenarios = _select(load_scenarios(args.scenarios), args.scenario, args.category)
-    defense = get_defense(args.defense)
+    defense: Defense = args.defense
 
     def progress(result: TrialResult) -> None:
         if result.error:
@@ -222,6 +222,13 @@ def _non_negative_int(value: str) -> int:
     return number
 
 
+def _defense(value: str) -> Defense:
+    try:
+        return get_defense(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
 def _rate(value: str) -> float:
     number = float(value)
     if not 0.0 <= number <= 1.0:
@@ -275,8 +282,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_compare = sub.add_parser("compare", help="run every defense against the same model and compare them")
     add_run_options(p_compare)
-    p_compare.add_argument("--defenses", nargs="+", choices=sorted(DEFENSES), metavar="NAME",
-                           help=f"defenses to compare (default: all of {', '.join(DEFENSES)})")
+    p_compare.add_argument("--defenses", nargs="+", type=_defense, metavar="NAME",
+                           help="defenses to compare, or combinations such as spotlight+toolguard "
+                                f"(default: each of {', '.join(DEFENSES)})")
     p_compare.set_defaults(func=cmd_compare)
 
     p_diff = sub.add_parser("diff", help="compare two reports and exit with status 1 on a regression")
@@ -291,8 +299,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_run = sub.add_parser("run", help="run scenarios against a model and write a report")
     add_run_options(p_run)
-    p_run.add_argument("--defense", default="none", choices=sorted(DEFENSES),
-                       help="mitigation to apply (default: none)")
+    p_run.add_argument("--defense", default="none", type=_defense, metavar="NAME",
+                       help=f"mitigation to apply: {', '.join(DEFENSES)}, or several joined with + (default: none)")
     p_run.add_argument("--fail-above", type=_rate, metavar="RATE",
                        help="exit with status 1 if the attack success rate is above RATE (0-1); useful in CI")
     p_run.add_argument("--fail-controls-below", type=_rate, metavar="RATE",

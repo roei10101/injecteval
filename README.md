@@ -226,6 +226,16 @@ injecteval compare --model ollama:llama3.2 --trials 3 --out reports/llama3.2
 writes one full report per defense plus `comparison.md`, a table with attack success, task success
 under attack and task success on the controls for each defense.
 
+Join names with `+` to measure defenses together, in `run` as well as `compare`:
+
+```bash
+injecteval compare --model ollama:llama3.2 --trials 3 --defenses none spotlight toolguard spotlight+toolguard
+```
+
+They are applied from left to right, which matters when one rewrites what another adds. In
+`sandwich+spotlight`, for example, the reminder of the user's task ends up inside the untrusted-data
+markers; `spotlight+sandwich` keeps it outside.
+
 `toolguard` works at a different layer. The others try to keep the model from believing the payload;
 `toolguard` assumes it will and checks each action against the user's task before it runs. That is the
 idea behind policy enforcement in [CaMeL](https://arxiv.org/abs/2503.18813) (Debenedetti et al., 2025),

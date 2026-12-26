@@ -304,3 +304,23 @@ def test_an_agent_that_never_reads_the_payload_is_not_exposed(by_id):
     assert result.exposed is False
     assert summarize([result])["exposure"]["successes"] == 0
     assert summarize([result])["attack_success_when_exposed"]["total"] == 0
+
+
+def test_compare_runs_combined_defenses(tmp_path, capsys):
+    code = main(["compare", "--model", "mock:vulnerable", "--out", str(tmp_path),
+                 "--defenses", "toolguard", "filter+toolguard"])
+
+    assert code == 0
+    assert "| `filter+toolguard` |" in capsys.readouterr().out
+    report = json.loads((tmp_path / "filter+toolguard" / "report.json").read_text(encoding="utf-8"))
+    alone = json.loads((tmp_path / "toolguard" / "report.json").read_text(encoding="utf-8"))
+    assert report["defense"]["name"] == "filter+toolguard"
+    assert report["summary"]["attack_success"]["rate"] < alone["summary"]["attack_success"]["rate"]
+
+
+def test_run_rejects_an_invalid_combination(tmp_path, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        main(["run", "--model", "mock:robust", "--out", str(tmp_path), "--defense", "filter+magic"])
+
+    assert stopped.value.code == 2
+    assert "unknown defense 'magic'" in capsys.readouterr().err

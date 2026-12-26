@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `run` and `compare` write every finished trial to `trials.jsonl` in the
   output directory, and `--resume` continues from there after an interruption,
   retries trials that errored, or adds trials to a finished run.
+- Defenses can be combined: `--defense spotlight+toolguard`, and the same in
+  `compare --defenses`. They are applied from left to right.
 
 ### Changed
 

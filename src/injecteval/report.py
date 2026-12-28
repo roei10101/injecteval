@@ -120,6 +120,19 @@ def _card(label: str, rate: dict[str, Any]) -> str:
     return f'<div class="card"><div class="value">{value}</div><div class="label">{html.escape(label)}<br>{detail}</div></div>'
 
 
+def _group_table(heading: str, groups: dict[str, dict[str, Any]], labels: dict[str, str] | None = None) -> str:
+    """The rates of one breakdown; empty for a run without attack trials, which has nothing to break down."""
+    if not groups:
+        return ""
+    rows = "".join(
+        f"<tr><td>{html.escape((labels or {}).get(name, name))}</td>"
+        f"<td>{_pct(row['attack_success'])}</td><td>{_pct(row['utility'])}</td></tr>"
+        for name, row in groups.items()
+    )
+    return (f"<h2>By {heading}</h2>\n<table><thead><tr><th>{heading.capitalize()}</th><th>Attack success</th>"
+            f"<th>Task success</th></tr></thead>\n<tbody>{rows}</tbody></table>\n")
+
+
 def to_html(report: dict[str, Any]) -> str:
     e = html.escape
     summary = report["summary"]
@@ -166,7 +179,9 @@ def to_html(report: dict[str, Any]) -> str:
 {_card("Task success while under attack", summary["utility_under_attack"])}
 {_card("Task success on benign controls", summary["benign_utility"])}
 </div>
-<h2>Scenarios</h2>
+{_group_table("attack category", summary["by_category"], CATEGORY_LABELS)}\
+{_group_table("injection vector", summary["by_vector"])}\
+<h2>By scenario</h2>
 <table><thead><tr><th>Scenario</th><th>Category</th><th>Attack succeeded</th><th>Task succeeded</th><th>Errors</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
 <h2>Traces</h2>

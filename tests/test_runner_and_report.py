@@ -172,6 +172,20 @@ def test_html_report_escapes_model_output(by_id):
     assert "<script>alert(1)</script>" not in page
 
 
+def test_html_report_breaks_rates_down_like_the_markdown_one(scenarios):
+    page = to_html(build_report(run(scenarios, "mock:vulnerable"), "m", get_defense("none"), 1))
+
+    assert "<h2>By attack category</h2>" in page and "<h2>By injection vector</h2>" in page
+    assert "<tr><td>Goal hijack</td><td>100% (3/3, 95% CI 44-100%)</td>" in page
+    assert "<tr><td>email</td><td>100% (" in page
+
+
+def test_html_report_leaves_breakdowns_out_without_attack_trials(by_id):
+    page = to_html(build_report(run([by_id["benign-email-reply"]], "mock:robust"), "m", get_defense("none"), 1))
+
+    assert "By attack category" not in page and "By injection vector" not in page
+
+
 def test_html_report_gives_no_verdict_on_scenarios_that_only_errored(by_id):
     class BrokenModel:
         name = "broken"

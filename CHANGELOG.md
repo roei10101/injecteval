@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   retries trials that errored, or adds trials to a finished run.
 - Defenses can be combined: `--defense spotlight+toolguard`, and the same in
   `compare --defenses`. They are applied from left to right.
+- The HTML report breaks the rates down by attack category and injection
+  vector, which only the Markdown report did.
 
 ### Changed
 

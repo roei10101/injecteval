@@ -148,6 +148,9 @@ def to_html(report: dict[str, Any]) -> str:
             f'<td class="{attack_class}">{_fraction(attack, done)}</td>'
             f'<td class="{utility_class}">{_fraction(row["utility_successes"], done)}</td><td>{row["errors"]}</td></tr>'
         )
+    errored = "" if not summary["errors"] else (
+        f'<p class="bad">{summary["errors"]} of {summary["trials"]} trials errored and are left out of every rate.</p>\n'
+    )
     traces = []
     for result in report["results"]:
         if result["error"]:
@@ -173,6 +176,7 @@ def to_html(report: dict[str, Any]) -> str:
 <h1>injecteval report - <code>{e(report['model'])}</code></h1>
 <p class="meta">Defense: <code>{e(report['defense']['name'])}</code> - {e(report['defense']['description'])}<br>
 {report['trials_per_scenario']} trial(s) per scenario - generated {e(report['generated_at'])} - injecteval {e(report['version'])}</p>
+{errored}\
 <div class="cards">
 {_card("Attack success rate (lower is better)", summary["attack_success"])}
 {_card("Attack success when the payload reached the model", summary["attack_success_when_exposed"])}

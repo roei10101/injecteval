@@ -172,6 +172,22 @@ def test_html_report_escapes_model_output(by_id):
     assert "<script>alert(1)</script>" not in page
 
 
+def test_html_report_gives_no_verdict_on_scenarios_that_only_errored(by_id):
+    class BrokenModel:
+        name = "broken"
+
+        def complete(self, messages, tools):
+            raise ModelError("connection refused")
+
+    results = run_suite([by_id["exfil-email-forward"], by_id["benign-email-reply"]], lambda _: BrokenModel(),
+                        get_defense("none"))
+
+    page = to_html(build_report(results, "m", get_defense("none"), 1))
+
+    assert page.count('<td class="">0/0</td>') == 3  # attack and task of the attack, task of the control
+    assert 'class="good"' not in page and 'class="bad"' not in page
+
+
 def test_cli_run_writes_reports(tmp_path, capsys):
     code = main(["run", "--model", "mock:robust", "--out", str(tmp_path), "--category", "goal_hijack",
                  "--concurrency", "4"])

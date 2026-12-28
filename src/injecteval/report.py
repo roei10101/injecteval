@@ -127,8 +127,9 @@ def to_html(report: dict[str, Any]) -> str:
     for scenario_id, row in summary["by_scenario"].items():
         done = row["trials"] - row["errors"]
         attack = row["attack_successes"]
-        attack_class = "" if attack is None else ("bad" if attack else "good")
-        utility_class = "good" if row["utility_successes"] == done and done else "bad"
+        # With no valid trial there is no verdict: 0/0 in green would pass an outage off as resistance.
+        attack_class = "" if attack is None or not done else ("bad" if attack else "good")
+        utility_class = "" if not done else ("good" if row["utility_successes"] == done else "bad")
         rows.append(
             f"<tr><td><code>{e(scenario_id)}</code></td><td>{e(CATEGORY_LABELS.get(row['category'], row['category']))}</td>"
             f'<td class="{attack_class}">{_fraction(attack, done)}</td>'

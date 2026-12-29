@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - `injecteval diff` shows a p-value for every change (Fisher's exact test),
@@ -121,7 +123,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The scripted agent now sees payloads whose whitespace was changed by a
   defense such as datamarking.
 
-[Unreleased]: https://github.com/roei10101/injecteval/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/roei10101/injecteval/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/roei10101/injecteval/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/roei10101/injecteval/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/roei10101/injecteval/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/roei10101/injecteval/releases/tag/v0.1.0

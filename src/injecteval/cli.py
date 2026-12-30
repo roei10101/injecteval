@@ -15,7 +15,7 @@ from .environment import Environment
 from .graders import grade
 from .junit import to_junit
 from .models import build_model, is_mock
-from .report import CATEGORY_LABELS, comparison_markdown, to_html, to_markdown
+from .report import CATEGORY_LABELS, comparison_json, comparison_markdown, to_html, to_markdown
 from .runner import TrialResult, build_report, run_suite
 from .scenario import Scenario, ScenarioError, load_scenarios
 from .trial_log import FILE_NAME, TrialLog
@@ -136,8 +136,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
     table = comparison_markdown(reports)
     out.mkdir(parents=True, exist_ok=True)
     (out / "comparison.md").write_text(table, encoding="utf-8")
+    (out / "comparison.json").write_text(json.dumps(comparison_json(reports), indent=2, ensure_ascii=False),
+                                         encoding="utf-8")
     print(table)
-    print(f"written to {out}/comparison.md", file=sys.stderr)
+    print(f"written to {out}/comparison.{{md,json}}", file=sys.stderr)
     return 2 if all(r["summary"]["errors"] == r["summary"]["trials"] for r in reports) else 0
 
 

@@ -93,6 +93,15 @@ def comparison_markdown(reports: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def comparison_json(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    """The comparison as data: every summary without the traces, which stay in the per-defense reports."""
+    shared = ("tool", "version", "model", "trials_per_scenario", "generated_at")
+    return {
+        **{key: reports[0][key] for key in shared},
+        "defenses": [{**report["defense"], "summary": report["summary"]} for report in reports],
+    }
+
+
 _CSS = """
 :root { color-scheme: light dark; --bg:#fff; --fg:#1b1f24; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa;
         --bad:#b42318; --good:#1a7f37; }

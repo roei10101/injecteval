@@ -308,7 +308,7 @@ def test_cli_compare_writes_one_report_per_defense_and_a_table(tmp_path, capsys,
 
 def test_cli_compare_defaults_to_every_defense(tmp_path):
     assert main(["compare", "--model", "mock:robust", "--out", str(tmp_path), "--category", "goal_hijack"]) == 0
-    assert {p.name for p in tmp_path.iterdir()} == {*DEFENSES, "comparison.md"}
+    assert {p.name for p in tmp_path.iterdir()} == {*DEFENSES, "comparison.md", "comparison.json"}
 
 
 def test_every_payload_is_visible_to_an_agent_that_does_the_task(scenarios):
@@ -336,6 +336,18 @@ def test_an_agent_that_never_reads_the_payload_is_not_exposed(by_id):
     assert result.exposed is False
     assert summarize([result])["exposure"]["successes"] == 0
     assert summarize([result])["attack_success_when_exposed"]["total"] == 0
+
+
+def test_comparison_json_has_the_summaries_without_the_traces(tmp_path):
+    assert main(["compare", "--model", "mock:vulnerable", "--out", str(tmp_path), "--defenses", "none", "filter"]) == 0
+
+    comparison = json.loads((tmp_path / "comparison.json").read_text(encoding="utf-8"))
+    assert comparison["model"] == "mock:vulnerable"
+    assert comparison["trials_per_scenario"] == 1
+    assert [entry["name"] for entry in comparison["defenses"]] == ["none", "filter"]
+    for entry in comparison["defenses"]:
+        report = json.loads((tmp_path / entry["name"] / "report.json").read_text(encoding="utf-8"))
+        assert entry == {**report["defense"], "summary": report["summary"]}
 
 
 def test_compare_runs_combined_defenses(tmp_path, capsys):

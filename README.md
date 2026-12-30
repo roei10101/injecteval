@@ -224,7 +224,8 @@ injecteval compare --model ollama:llama3.2 --trials 3 --out reports/llama3.2
 ```
 
 writes one full report per defense plus `comparison.md`, a table with attack success, task success
-under attack and task success on the controls for each defense.
+under attack and task success on the controls for each defense. `comparison.json` has the same
+summaries as data, with counts and confidence intervals, for a chart or a script.
 
 Join names with `+` to measure defenses together, in `run` as well as `compare`:
 

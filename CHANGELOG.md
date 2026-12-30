@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `compare` also writes `comparison.json`, with the summary of every defense,
   so a script or a chart does not have to parse the Markdown table.
 
+### Fixed
+
+- A response without a usable message, such as `"choices": null` from a proxy
+  whose provider failed, counts as an error of that trial. It used to end the
+  whole run with a traceback.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

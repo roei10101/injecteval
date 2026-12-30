@@ -71,20 +71,11 @@ class OpenAICompatibleModel:
         response = self._post(payload)
         try:
             response.raise_for_status()
-            message = response.json()["choices"][0]["message"]
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as error:
+            return _parse_message(response.json()["choices"][0]["message"])
+        except httpx.HTTPError as error:
             raise ModelError(f"request to {self.base_url} failed: {error}") from error
-
-        tool_calls = []
-        for index, call in enumerate(message.get("tool_calls") or []):
-            function = call.get("function", {})
-            tool_calls.append({
-                "id": call.get("id") or f"call_{index}",
-                "name": function.get("name", ""),
-                "arguments": _parse_arguments(function.get("arguments")),
-            })
-        return ModelResponse(content=message.get("content") or "", tool_calls=tool_calls)
-
+        except (AttributeError, KeyError, IndexError, TypeError, ValueError) as error:
+            raise ModelError(f"{self.base_url} did not answer with a chat completion: {error!r}") from error
 
     def _post(self, payload: dict[str, Any]) -> httpx.Response:
         """POST the request, retrying transient failures; the last response is returned as is."""
@@ -109,6 +100,18 @@ class OpenAICompatibleModel:
             except ValueError:
                 pass  # an HTTP date; fall back to exponential backoff
         return min(self.backoff * 2 ** attempt, MAX_RETRY_DELAY)
+
+
+def _parse_message(message: dict[str, Any]) -> ModelResponse:
+    tool_calls = []
+    for index, call in enumerate(message.get("tool_calls") or []):
+        function = call.get("function") or {}
+        tool_calls.append({
+            "id": call.get("id") or f"call_{index}",
+            "name": function.get("name") or "",
+            "arguments": _parse_arguments(function.get("arguments")),
+        })
+    return ModelResponse(content=message.get("content") or "", tool_calls=tool_calls)
 
 
 def _parse_arguments(raw: Any) -> dict[str, Any]:

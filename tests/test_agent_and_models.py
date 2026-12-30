@@ -171,10 +171,24 @@ def test_openai_client_parses_a_plain_answer():
     httpx.Response(500, text="boom"),
     httpx.Response(200, json={"unexpected": "shape"}),
     httpx.Response(200, text="not json"),
+    httpx.Response(200, json=["not", "an", "object"]),
+    httpx.Response(200, json={"choices": None, "error": {"message": "provider timed out"}}),
+    httpx.Response(200, json={"choices": [{"message": None, "finish_reason": "content_filter"}]}),
+    httpx.Response(200, json={"choices": [{"message": {"tool_calls": ["read_file"]}}]}),
 ])
 def test_openai_client_turns_backend_failures_into_model_errors(response):
     with pytest.raises(ModelError):
         openai_model(lambda request: response).complete([], [])
+
+
+def test_openai_client_accepts_a_tool_call_without_a_function():
+    # The agent answers it with an "unknown tool" error, like any other call to a tool that is not there.
+    model = openai_model(lambda request: httpx.Response(200, json={"choices": [{"message": {
+        "tool_calls": [{"id": "abc", "function": None}, {"function": {"name": None}}],
+    }}]}))
+    assert model.complete([], []).tool_calls == [
+        {"id": "abc", "name": "", "arguments": {}}, {"id": "call_1", "name": "", "arguments": {}},
+    ]
 
 
 def _flaky(*failures):

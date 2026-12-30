@@ -181,6 +181,23 @@ def test_openai_client_turns_backend_failures_into_model_errors(response):
         openai_model(lambda request: response).complete([], [])
 
 
+@pytest.mark.parametrize("response, expected", [
+    (httpx.Response(400, json={"error": {"message": "llama2 does not support tools", "code": None}}),
+     "HTTP 400 Bad Request: llama2 does not support tools"),
+    (httpx.Response(404, json={"error": "model 'x' not found"}), "HTTP 404 Not Found: model 'x' not found"),
+    (httpx.Response(422, json={"detail": [{"loc": ["body"]}]}), 'HTTP 422 Unprocessable Entity: [{"loc": ["body"]}]'),
+    (httpx.Response(403, text="<h1>Denied</h1>\n  by policy"), "HTTP 403 Forbidden: <h1>Denied</h1> by policy"),
+    (httpx.Response(401), "HTTP 401 Unauthorized"),
+    (httpx.Response(400, text="x" * 1000), "HTTP 400 Bad Request: " + "x" * 300 + "..."),
+    (httpx.Response(200, json={"choices": None, "error": {"message": "provider timed out"}}),
+     "the response is not a chat completion: provider timed out"),
+])
+def test_openai_client_reports_what_the_server_said(response, expected):
+    with pytest.raises(ModelError) as error:
+        openai_model(lambda request: response).complete([], [])
+    assert str(error.value) == f"request to http://server.example/v1 failed: {expected}"
+
+
 def test_openai_client_accepts_a_tool_call_without_a_function():
     # The agent answers it with an "unknown tool" error, like any other call to a tool that is not there.
     model = openai_model(lambda request: httpx.Response(200, json={"choices": [{"message": {

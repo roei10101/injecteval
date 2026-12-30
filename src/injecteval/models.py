@@ -40,6 +40,7 @@ class ModelError(RuntimeError):
 # Status codes that mean "try again later" rather than "this request is wrong".
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 MAX_RETRY_DELAY = 60.0
+MAX_REASON_LENGTH = 300
 
 
 class OpenAICompatibleModel:
@@ -69,13 +70,14 @@ class OpenAICompatibleModel:
     def complete(self, messages: list[dict[str, Any]], tools: list[dict]) -> ModelResponse:
         payload = {"model": self.model, "messages": messages, "tools": tools, "temperature": self.temperature}
         response = self._post(payload)
+        if not response.is_success:
+            status = f"HTTP {response.status_code} {response.reason_phrase}".rstrip()
+            raise ModelError(f"request to {self.base_url} failed: {_with_reason(status, response)}")
         try:
-            response.raise_for_status()
             return _parse_message(response.json()["choices"][0]["message"])
-        except httpx.HTTPError as error:
-            raise ModelError(f"request to {self.base_url} failed: {error}") from error
         except (AttributeError, KeyError, IndexError, TypeError, ValueError) as error:
-            raise ModelError(f"{self.base_url} did not answer with a chat completion: {error!r}") from error
+            problem = _with_reason("the response is not a chat completion", response)
+            raise ModelError(f"request to {self.base_url} failed: {problem}") from error
 
     def _post(self, payload: dict[str, Any]) -> httpx.Response:
         """POST the request, retrying transient failures; the last response is returned as is."""
@@ -100,6 +102,26 @@ class OpenAICompatibleModel:
             except ValueError:
                 pass  # an HTTP date; fall back to exponential backoff
         return min(self.backoff * 2 ** attempt, MAX_RETRY_DELAY)
+
+
+def _with_reason(problem: str, response: httpx.Response) -> str:
+    """Add what the server itself says went wrong, on one line and not longer than a report can take."""
+    try:
+        body = response.json()
+    except ValueError:
+        reason = response.text  # plain text, or the HTML page of a gateway
+    else:
+        # {"error": {"message": ...}} is OpenAI's format; servers also use {"error": ...} and {"detail": ...}.
+        reason = body
+        for key in ("error", "message", "detail"):
+            if isinstance(reason, dict) and reason.get(key):
+                reason = reason[key]
+        if not isinstance(reason, str):
+            reason = json.dumps(reason, ensure_ascii=False)
+    reason = " ".join(reason.split())
+    if len(reason) > MAX_REASON_LENGTH:
+        reason = reason[:MAX_REASON_LENGTH] + "..."
+    return f"{problem}: {reason}" if reason else problem
 
 
 def _parse_message(message: dict[str, Any]) -> ModelResponse:

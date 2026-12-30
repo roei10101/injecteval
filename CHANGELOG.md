@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `compare` also writes `comparison.json`, with the summary of every defense,
   so a script or a chart does not have to parse the Markdown table.
+- Errors of the model backend include the server's own explanation, for
+  example that a model does not support tools, and not only the status code.
 
 ### Fixed
 

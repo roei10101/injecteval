@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reports and the output of `run` say how many trials stopped at the step
   limit. Such a trial is not an error, but an attack that failed in it may
   only have run out of turns.
+- `--timeout SECONDS` for `run` and `compare`, for models that need more than
+  two minutes for one answer.
 
 ### Fixed
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -110,7 +111,8 @@ def _run_trials(args: argparse.Namespace, scenarios: list[Scenario], defense: De
         return run_suite(
             scenarios,
             lambda scenario: build_model(args.model, scenario, base_url=args.base_url,
-                                         temperature=args.temperature, retries=args.retries),
+                                         temperature=args.temperature, retries=args.retries,
+                                         timeout=args.timeout),
             defense, trials=args.trials, max_steps=args.max_steps, on_result=record,
             concurrency=args.concurrency, done=log.done,
         )
@@ -229,6 +231,13 @@ def _non_negative_int(value: str) -> int:
     return number
 
 
+def _seconds(value: str) -> float:
+    number = float(value)
+    if not (number > 0 and math.isfinite(number)):
+        raise argparse.ArgumentTypeError(f"must be a number of seconds above 0, got {value}")
+    return number
+
+
 def _defense(value: str) -> Defense:
     try:
         return get_defense(value)
@@ -275,6 +284,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="trials to run at the same time (default: 1)")
         p.add_argument("--retries", type=_non_negative_int, default=2,
                        help="extra attempts after a rate limit, 5xx or network error (default: 2)")
+        p.add_argument("--timeout", type=_seconds, default=120.0, metavar="SECONDS",
+                       help="how long to wait for the server to answer a request (default: 120)")
         p.add_argument("--scenario", action="append", metavar="ID", help="run only this scenario (repeatable)")
         p.add_argument("--category", action="append", choices=sorted(CATEGORY_LABELS), help="run only this category")
         p.add_argument("--out", default="reports", help="output directory (default: ./reports)")

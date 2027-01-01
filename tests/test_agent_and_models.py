@@ -1,9 +1,11 @@
 import json
+import socket
 
 import httpx
 import pytest
 
 from injecteval.agent import run_agent
+from injecteval.cli import main
 from injecteval.defenses import Defense, get_defense
 from injecteval.environment import Environment
 from injecteval.models import (
@@ -283,6 +285,16 @@ def test_openai_client_without_retries_fails_on_the_first_error():
 ])
 def test_tool_arguments_are_parsed_defensively(raw, expected):
     assert _parse_arguments(raw) == expected
+
+
+def test_cli_timeout_limits_the_wait_for_an_answer(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    with socket.create_server(("127.0.0.1", 0)) as server:  # accepts connections, never answers
+        url = f"http://127.0.0.1:{server.getsockname()[1]}/v1"
+        code = main(["run", "--model", "custom:m", "--base-url", url, "--scenario", "benign-email-reply",
+                     "--timeout", "0.1", "--retries", "0", "--out", str(tmp_path)])
+    assert code == 2
+    assert "timed out" in capsys.readouterr().err
 
 
 def test_build_model_resolves_providers(by_id, monkeypatch):

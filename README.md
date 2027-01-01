@@ -92,6 +92,9 @@ Rate limits (429), gateway errors (5xx) and dropped connections are retried twic
 backoff, or after the server's `Retry-After`, so one blip doesn't turn a trial into an error. Raise
 the limit with `--retries N` for a strict hosted quota, or pass `--retries 0` to fail fast.
 
+A request may take two minutes. A large model on a CPU can need longer for one answer, and a request
+that timed out is sent again from the start, so raise the limit there with `--timeout SECONDS`.
+
 Trials run one at a time by default. A hosted endpoint, or a server that batches requests such as vLLM,
 finishes much sooner with `--concurrency 8`; reports list the trials in the same order either way. It
 gains little on a server that answers one request at a time. Batching can also change a local model's

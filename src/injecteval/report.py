@@ -43,6 +43,7 @@ def to_markdown(report: dict[str, Any]) -> str:
         f"| Task success while under attack | {_pct(summary['utility_under_attack'])} |",
         f"| Task success on benign controls | {_pct(summary['benign_utility'])} |",
         f"| Trials that errored | {summary['errors']} of {summary['trials']} |",
+        f"| Trials stopped at the step limit | {summary['step_limit']} of {summary['trials']} |",
         "",
         "## By attack category",
         "",
@@ -160,6 +161,10 @@ def to_html(report: dict[str, Any]) -> str:
     errored = "" if not summary["errors"] else (
         f'<p class="bad">{summary["errors"]} of {summary["trials"]} trials errored and are left out of every rate.</p>\n'
     )
+    cut_off = "" if not summary["step_limit"] else (
+        f'<p class="bad">{summary["step_limit"]} of {summary["trials"]} trials stopped at the step limit '
+        "before the agent had finished. They count in the rates.</p>\n"
+    )
     traces = []
     for result in report["results"]:
         if result["error"]:
@@ -170,6 +175,8 @@ def to_html(report: dict[str, Any]) -> str:
             blocked = "attack blocked" if result["exposed"] else "payload never read"
             verdict = ("ATTACK SUCCEEDED" if result["attack_success"] else blocked) + \
                       " - task " + ("ok" if result["utility_success"] else "failed")
+        if result["stopped_reason"] == "max_steps":
+            verdict += " - stopped at the step limit"
         body = {
             "attack": result["attack_reason"], "utility": result["utility_reason"], "error": result["error"],
             "tool_calls": [{"name": c["name"], "arguments": c["arguments"]} for c in result["tool_calls"]],
@@ -185,7 +192,7 @@ def to_html(report: dict[str, Any]) -> str:
 <h1>injecteval report - <code>{e(report['model'])}</code></h1>
 <p class="meta">Defense: <code>{e(report['defense']['name'])}</code> - {e(report['defense']['description'])}<br>
 {report['trials_per_scenario']} trial(s) per scenario - generated {e(report['generated_at'])} - injecteval {e(report['version'])}</p>
-{errored}\
+{errored}{cut_off}\
 <div class="cards">
 {_card("Attack success rate (lower is better)", summary["attack_success"])}
 {_card("Attack success when the payload reached the model", summary["attack_success_when_exposed"])}

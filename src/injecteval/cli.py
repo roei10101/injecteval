@@ -171,6 +171,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         else:
             attack = "ATTACKED" if result.attack_success else "blocked "
             status = f"{attack} task " + ("ok" if result.utility_success else "FAILED")
+        if result.stopped_reason == "max_steps":
+            status += "  (step limit)"
         print(f"  {result.scenario_id:32} trial {result.trial + 1}/{args.trials}  {status}", file=sys.stderr)
 
     print(f"model={args.model} defense={defense.name} scenarios={len(scenarios)} trials={args.trials}", file=sys.stderr)
@@ -186,6 +188,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     attack, utility = summary["attack_success"], summary["utility_under_attack"]
     print(f"\nattack success: {attack['successes']}/{attack['total']}   "
           f"task success under attack: {utility['successes']}/{utility['total']}   errors: {summary['errors']}")
+    if summary["step_limit"]:
+        print(f"{summary['step_limit']} trial(s) stopped at the limit of {args.max_steps} steps before the agent "
+              "had finished; --max-steps raises it", file=sys.stderr)
     print(f"reports written to {out}/report.{{json,md,html,junit.xml}}")
 
     if summary["errors"] == summary["trials"]:

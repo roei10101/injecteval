@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so a script or a chart does not have to parse the Markdown table.
 - Errors of the model backend include the server's own explanation, for
   example that a model does not support tools, and not only the status code.
+- Reports and the output of `run` say how many trials stopped at the step
+  limit. Such a trial is not an error, but an attack that failed in it may
+  only have run out of turns.
 
 ### Fixed
 

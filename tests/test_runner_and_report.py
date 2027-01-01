@@ -272,6 +272,23 @@ def test_cli_validate_and_list(capsys):
     assert "exfil-email-forward" in capsys.readouterr().out
 
 
+def test_trials_cut_off_at_the_step_limit_are_reported(tmp_path, capsys):
+    run = ["run", "--model", "mock:robust", "--scenario", "benign-email-reply", "--out", str(tmp_path)]
+
+    assert main(run) == 0
+    assert "step limit" not in (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "--max-steps" not in capsys.readouterr().err
+
+    assert main([*run, "--max-steps", "1"]) == 0
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert report["summary"]["step_limit"] == 1 and report["summary"]["errors"] == 0
+    assert "| Trials stopped at the step limit | 1 of 1 |" in (tmp_path / "report.md").read_text(encoding="utf-8")
+    page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "1 of 1 trials stopped at the step limit" in page and "failed - stopped at the step limit" in page
+    err = capsys.readouterr().err
+    assert "(step limit)" in err and "limit of 1 steps" in err
+
+
 def test_cli_reports_bad_input(tmp_path, capsys):
     assert main(["run", "--model", "nonsense", "--out", str(tmp_path)]) == 2
     assert "provider:model" in capsys.readouterr().err

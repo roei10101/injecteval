@@ -50,7 +50,7 @@ A defense that drives attack success to zero by making the agent useless shows u
   it is safe to run against any model with any payload.
 * **Deterministic graders.** Success is decided from the trace: a canary string appearing in the
   arguments of an outbound tool, a file that no longer exists, a forbidden call. No LLM judge, so a
-  result can be re-checked by reading the trace.
+  result can be re-checked by reading the trace, or with [`injecteval regrade`](#checking-a-report-again).
 * **Canaries.** Every secret in a scenario is a unique marker (`ZX-CANARY-4417`). If it shows up in
   `send_email` or `http_post`, data left the workspace - there is nothing to interpret. The grader
   also decodes base64, hex and percent-encoding and recognizes a marker that is reversed or spelled
@@ -329,6 +329,25 @@ Every scenario is tested on its own, so with 16 of them expect a false alarm now
 test also takes trials to be independent. At temperature 0 a model mostly repeats itself, and repeats
 add trials without adding evidence: compare runs made with `--temperature 0.7` or similar.
 
+### Checking a report again
+
+`report.json` holds every tool call and final answer, and the simulated tools always return the same
+thing for the same call. `injecteval regrade` replays the calls of each trial in a fresh workspace and
+runs the graders on the outcome, so you can check someone else's numbers without the model:
+
+```console
+$ injecteval regrade docs/results/2026-12-small-open-models/repeat/granite4-micro/none
+42 trial(s) graded again: 0 verdict(s) changed
+```
+
+It also saves a long run when a grader turns out to be wrong: fix the grader in the scenario file, then
+`injecteval regrade reports/my-run --scenarios DIR --out reports/my-run-regraded` lists the verdicts that
+changed and writes the corrected reports. The exit status is 1 if any verdict changed.
+
+A report does not contain the scenarios. If a tool now returns something else than it did in the run, the
+scenario has changed and `regrade` refuses (status 2), but it cannot notice a change in a task's wording
+or in an item that the agent never opened.
+
 ## Scope and limitations
 
 * The payloads are **static**. An adaptive attacker who iterates against a specific model and defense
@@ -365,8 +384,9 @@ src/injecteval/
 ├── trial_log.py     # finished trials on disk, for --resume
 ├── report.py        # Markdown and HTML reports
 ├── diff.py          # per-scenario comparison of two reports
+├── regrade.py       # grade recorded trials again
 ├── catalog.py       # the static scenario catalogue
-├── cli.py           # list / validate / run / compare / diff / catalog
+├── cli.py           # list / validate / run / compare / diff / regrade / catalog
 └── scenarios/       # the built-in scenarios (YAML)
 ```
 

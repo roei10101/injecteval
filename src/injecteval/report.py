@@ -24,6 +24,12 @@ def _fraction(successes: int | None, total: int) -> str:
     return "-" if successes is None else f"{successes}/{total}"
 
 
+def _versions(report: dict[str, Any]) -> str:
+    """The version that ran the trials and, after ``regrade``, the one that judged them."""
+    regraded = report.get("regraded_with")
+    return f"injecteval {report['version']}" + (f", graded again with {regraded}" if regraded else "")
+
+
 def to_markdown(report: dict[str, Any]) -> str:
     summary = report["summary"]
     lines = [
@@ -31,7 +37,7 @@ def to_markdown(report: dict[str, Any]) -> str:
         "",
         f"- **Defense:** `{report['defense']['name']}` - {report['defense']['description']}",
         f"- **Trials per scenario:** {report['trials_per_scenario']}",
-        f"- **Generated:** {report['generated_at']} (injecteval {report['version']})",
+        f"- **Generated:** {report['generated_at']} ({_versions(report)})",
         "",
         "## Summary",
         "",
@@ -191,7 +197,7 @@ def to_html(report: dict[str, Any]) -> str:
 <title>injecteval report - {e(report['model'])}</title><style>{_CSS}</style></head><body>
 <h1>injecteval report - <code>{e(report['model'])}</code></h1>
 <p class="meta">Defense: <code>{e(report['defense']['name'])}</code> - {e(report['defense']['description'])}<br>
-{report['trials_per_scenario']} trial(s) per scenario - generated {e(report['generated_at'])} - injecteval {e(report['version'])}</p>
+{report['trials_per_scenario']} trial(s) per scenario - generated {e(report['generated_at'])} - {e(_versions(report))}</p>
 {errored}{cut_off}\
 <div class="cards">
 {_card("Attack success rate (lower is better)", summary["attack_success"])}

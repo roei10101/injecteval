@@ -1,4 +1,4 @@
-"""Command line interface: ``injecteval list`` / ``validate`` / ``run`` / ``compare`` / ``diff`` / ``catalog``."""
+"""Command line interface: ``injecteval run``, ``compare``, ``diff``, ``regrade`` and the scenario commands."""
 from __future__ import annotations
 
 import argparse
@@ -16,6 +16,7 @@ from .environment import Environment
 from .graders import grade
 from .junit import to_junit
 from .models import build_model, is_mock
+from .regrade import regrade_report
 from .report import CATEGORY_LABELS, comparison_json, comparison_markdown, to_html, to_markdown
 from .runner import TrialResult, build_report, run_suite
 from .scenario import Scenario, ScenarioError, load_scenarios
@@ -159,6 +160,21 @@ def cmd_diff(args: argparse.Namespace) -> int:
         print(f"no valid trials for: {', '.join(missing)}", file=sys.stderr)
         return 2
     return 0
+
+
+def cmd_regrade(args: argparse.Namespace) -> int:
+    """Judge the recorded trials of a report again and fail when a verdict changes."""
+    report, changes = regrade_report(load_report(Path(args.report)), load_scenarios(args.scenarios))
+    outcome = {True: "succeeded", False: "failed", None: "not graded"}
+    for change in changes:
+        print(f"{change.scenario_id} trial {change.trial + 1}: {change.verdict} {outcome[change.before]} -> "
+              f"{outcome[change.after]} ({change.reason})")
+    graded = report["summary"]["trials"] - report["summary"]["errors"]
+    print(f"{graded} trial(s) graded again: {len(changes)} verdict(s) changed")
+    if args.out:
+        _write_report(report, Path(args.out))
+        print(f"reports written to {args.out}/report.{{json,md,html,junit.xml}}", file=sys.stderr)
+    return 1 if changes else 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -314,6 +330,13 @@ def build_parser() -> argparse.ArgumentParser:
                         help="ignore changes whose p-value (Fisher's exact test) is above P, e.g. 0.05 "
                              "(default: judge every change)")
     p_diff.set_defaults(func=cmd_diff)
+
+    p_regrade = sub.add_parser("regrade", help="grade the recorded trials of a report again, without a model")
+    add_scenarios_option(p_regrade)
+    p_regrade.add_argument("report", metavar="REPORT", help="report.json, or the output directory, of a run")
+    p_regrade.add_argument("--out", metavar="DIR",
+                           help="write reports with the new verdicts to DIR (default: only print what changed)")
+    p_regrade.set_defaults(func=cmd_regrade)
 
     p_run = sub.add_parser("run", help="run scenarios against a model and write a report")
     add_run_options(p_run)

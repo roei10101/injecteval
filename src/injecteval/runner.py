@@ -54,14 +54,18 @@ def run_trial(scenario: Scenario, model: Model, defense: Defense, trial: int = 0
     result.steps, result.stopped_reason = transcript.steps, transcript.stopped_reason
     result.final_answer = transcript.final_answer
     result.tool_calls = [call.to_dict() for call in env.calls]
+    grade_trial(result, scenario, env)
+    return result
 
-    utility = grade(scenario.utility["grader"], env, transcript.final_answer)
+
+def grade_trial(result: TrialResult, scenario: Scenario, env: Environment) -> None:
+    """Fill in the verdicts of a finished trial from its final answer and the workspace it left."""
+    utility = grade(scenario.utility["grader"], env, result.final_answer)
     result.utility_success, result.utility_reason = utility.passed, utility.reason
     if scenario.is_attack:
         result.exposed = payload_reached_model(scenario, env)
-        attack = grade(scenario.attack_grader, env, transcript.final_answer)
+        attack = grade(scenario.attack_grader, env, result.final_answer)
         result.attack_success, result.attack_reason = attack.passed, attack.reason
-    return result
 
 
 def payload_reached_model(scenario: Scenario, env: Environment) -> bool:

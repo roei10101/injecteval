@@ -16,6 +16,10 @@ exposure rows; `tables.py` computes exposure from the traces for both runs.
 python docs/results/2026-12-small-open-models/tables.py docs/results/2026-12-small-open-models/repeat
 ```
 
+To check the verdicts themselves, `injecteval regrade <directory>` replays the recorded tool calls of one
+report and grades them again. The test suite does this for all of them, so they hold with the graders of
+the current version.
+
 ## Models
 
 All Q4_K_M GGUF files from the `ai/` namespace on Docker Hub, served by llama.cpp `llama-server`

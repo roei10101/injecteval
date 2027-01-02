@@ -1,9 +1,12 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from injecteval.cli import main
 from injecteval.regrade import regrade_report
+
+RESULTS = Path(__file__).parent.parent / "docs" / "results"
 
 
 @pytest.fixture
@@ -76,3 +79,12 @@ def test_a_changed_or_missing_scenario_is_refused(run, scenarios, capsys):
     (out / "report.json").write_text(json.dumps(report), encoding="utf-8")
     assert main(["regrade", str(out)]) == 2
     assert "the scenario has changed since" in capsys.readouterr().err
+
+
+def test_published_results_hold_with_the_current_graders(scenarios):
+    """A grader or scenario change that would alter the published numbers has to be deliberate."""
+    reports = sorted(RESULTS.rglob("report.json"))
+    assert reports
+    for path in reports:
+        _, changes = regrade_report(json.loads(path.read_text(encoding="utf-8")), scenarios)
+        assert changes == [], path
